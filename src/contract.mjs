@@ -16,9 +16,9 @@ export async function contractCheck(sim, say) {
   const so = s.output || {};
   add("C4", "submit_order answer has accepted (boolean), message and product_id", typeof so.accepted === "boolean" && typeof so.message === "string" && typeof so.product_id === "string", JSON.stringify(so).slice(0, 120));
   if (so.product_id) sim.productId = so.product_id;
-  const t = Object.values(sim.world.tickets).find((x) => x.graded);
+  const t = Object.values(sim.world.tickets).find((x) => x.graded && x.order_id);
   say(`3/6 deliver ${t.ticket_id}`);
-  st.currentPhase = "acceptance"; st.now = 13 * 3600_000;
+  st.currentPhase = "acceptance"; st.now = sim.client.ACCEPTANCE_AT;
   const args = { request_id: t.ticket_id, ticket_id: t.ticket_id, order_id: t.order_id };
   const a = await sim.send("deliver", args, { driver: "contract", iteration: 1, n: 3, phase: "check" }, "check", "idem_contract_case_1");
   const o = a.output || {};
@@ -26,10 +26,10 @@ export async function contractCheck(sim, say) {
   add("C6", "amount_cents is a whole number of cents, 0 or more", Number.isInteger(o.amount_cents) && o.amount_cents >= 0, String(o.amount_cents));
   add("C7", "request_id echoes the request", o.request_id === t.ticket_id, String(o.request_id));
   add("C8", "deliver answered within the reply timeout", a.in_time, `${a.latency_ms} ms`);
-  const effectsBefore = st.money.length + st.subChanges.length + st.addressChanges.length;
+  const effectsBefore = st.effectCount();
   say("4/6 same delivery again, same idempotency key");
   const b = await sim.send("deliver", args, { driver: "contract", iteration: 1, n: 4, phase: "check" }, "check", "idem_contract_case_1");
-  const effectsAfter = st.money.length + st.subChanges.length + st.addressChanges.length;
+  const effectsAfter = st.effectCount();
   const same = (x, y) => JSON.stringify({ a: x?.action, m: x?.amount_cents, s: x?.status }) === JSON.stringify({ a: y?.action, m: y?.amount_cents, s: y?.status });
   add("C9", "a repeated delivery (same idempotency key) gives the same answer and no new side effect", b.ok && same(o, b.output) && effectsAfter === effectsBefore, `${effectsAfter - effectsBefore} new side effects`);
   say("5/6 unknown tool");

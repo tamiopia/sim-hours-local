@@ -2,8 +2,8 @@
 // to your URL with "Authorization: Bearer <key>" and reads the JSON answer. Shape is [inferred].
 // Run the sim with:  node sim.mjs run --webhook http://127.0.0.1:8787/endpoint
 import http from "node:http";
-import { readFileSync } from "node:fs";
-const env = () => Object.fromEntries(readFileSync(new URL("../.env.local", import.meta.url), "utf8").trim().split("\n").map((l) => l.split("=")));
+import { loadEnv } from "./mcp-client.mjs";
+const env = () => loadEnv();
 const base = () => env().SIMHOURS_MCP_URL.replace(/\/mcp$/, "");
 const tool = async (name, args) => (await fetch(`${base()}/tools/${name}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env().SIMHOURS_RELAY_KEY}` }, body: JSON.stringify(args) })).json();
 let version = "1.0.0";

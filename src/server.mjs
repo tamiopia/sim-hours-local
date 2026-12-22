@@ -3,7 +3,7 @@
 // their exact argument and result shapes are [inferred].
 import http from "node:http";
 import { randomUUID } from "node:crypto";
-import { TOOL_DEFS } from "./tools.mjs";
+import { listClients, describeClient } from "./clients/index.mjs";
 
 export const RELAY_DEFS = {
   endpoint_inbox_next: { description: "Long-poll for the next message for your endpoint (submit_order, deliver, describe). Returns {message:null} if none arrived within wait_s.", inputSchema: { type: "object", properties: { wait_s: { type: "number" } } } },
@@ -92,7 +92,7 @@ export class Inbox {
 // The server lives as long as the App; runs and checks come and go behind it.
 export function startServer({ port, app }) {
   const toolList = (path) => {
-    const world = Object.entries(TOOL_DEFS).map(([name, d]) => ({ name, description: `${d.comp}.${d.req}`, inputSchema: d.schema }));
+    const world = Object.entries(app.activeClient.TOOL_DEFS).map(([name, d]) => ({ name, description: d.description ?? `${d.comp}.${d.req}`, inputSchema: d.schema }));
     const relay = Object.entries(RELAY_DEFS).map(([name, d]) => ({ name, ...d }));
     return path.startsWith("/relay") ? relay : path.startsWith("/solve") ? world : [...world, ...relay];
   };
@@ -129,7 +129,7 @@ export function startServer({ port, app }) {
     const E = (code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
     if (id === undefined) return null; // notification
     switch (method) {
-      case "initialize": app.say(`MCP client connected on ${path}: ${params.clientInfo?.name ?? "unknown client"} ${params.clientInfo?.version ?? ""}`); return R({ protocolVersion: params.protocolVersion || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "sim-hours-local", version: "0.2.0" }, instructions: "Local stand-in for Sim Hours (Larkspur Pantry). Not the real service." });
+      case "initialize": app.say(`MCP client connected on ${path}: ${params.clientInfo?.name ?? "unknown client"} ${params.clientInfo?.version ?? ""}`); return R({ protocolVersion: params.protocolVersion || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "sim-hours-local", version: "0.2.0" }, instructions: `Local stand-in for Sim Hours (${app.activeClient.name}). Not the real service.` });
       case "ping": return R({});
       case "tools/list": return R({ tools: toolList(path) });
       case "tools/call": {
@@ -172,11 +172,21 @@ export function startServer({ port, app }) {
         const out = await rpc(body, path, { req, res });
         return out ? send(res, 200, out, hdr) : send(res, 202, undefined, hdr);
       }
+      // Plain HTTP API for scripts and CI: list clients, pick one, start a run, read its state.
+      if (path === "/api/clients" && req.method === "GET") return send(res, 200, { selected: app.client.id, clients: listClients() });
+      if (path === "/api/client" && req.method === "POST") { const b = JSON.parse((await readBody(req)) || "{}"); return send(res, 200, app.selectClient(b.client ?? b.id)); }
+      if (path === "/api/runs" && req.method === "POST") {
+        const b = JSON.parse((await readBody(req)) || "{}");
+        if (b.client && b.client !== app.client.id) { const r = app.selectClient(b.client); if (!r.ok) return send(res, 400, r); }
+        const r = await app.guard("practice run", () => app.run({ with_check: !!b.with_check, seed: b.seed, scale: b.scale, pace_ms: b.pace_ms }));
+        return send(res, r.ok ? 202 : 409, { ...r, client: app.client.id });
+      }
+      if (path === "/api/state" && req.method === "GET") { const st = app.uiState(); return send(res, 200, { client: describeClient(app.client), busy: st.busy, run: st.run && { run_id: st.run.run_id, client: st.run.client, phase: st.run.phase, done: st.run.done, score: st.run.score, debrief_md: st.run.debrief_md }, history: st.history }); }
       const m = path.match(/^\/tools\/([\w/]+)$/);
       if (m && req.method === "POST") {
         const args = JSON.parse((await readBody(req)) || "{}");
         const name = m[1].replace(/^(core|software)\//, "");
-        if (!TOOL_DEFS[name] && !RELAY_DEFS[name]) return send(res, 404, { error: `unknown tool ${name}` });
+        if (!app.activeClient.TOOL_DEFS[name] && !RELAY_DEFS[name]) return send(res, 404, { error: `unknown tool ${name}` });
         return send(res, 200, await callTool(name, args, { req, res }));
       }
       send(res, 404, { error: "not found" });

@@ -1,7 +1,7 @@
 // The Larkspur Pantry world: customers, boxes, tickets and the run plan.
 // SOURCE tags in comments: [log] seen in the uploaded event log, [debrief] from the
 // Week 2 debrief, [repo] from mold.json in the harness repo, [inferred] our guess.
-import { rng, H, M, isoAt, dayName, DAYS } from "./util.mjs";
+import { rng, H, M, isoAt, dayName, DAYS } from "../../util.mjs";
 
 export const CLIENT = "Larkspur Pantry";
 export const SIGNOFF = "The Larkspur Pantry team"; // [log] f-208

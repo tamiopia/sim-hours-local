@@ -1,9 +1,8 @@
 // Copies what Tamagn's 1.0.0 did in run 01a291c1 [log]: asks the same 21 questions, releases,
 // then answers every ticket by asking for the order number and moving no money.
 // Use it to check that the local grader scores that behaviour like the real debrief did.
-import { readFileSync } from "node:fs";
-import { McpClient, relayLoop } from "./mcp-client.mjs";
-const env = Object.fromEntries(readFileSync(new URL("../.env.local", import.meta.url), "utf8").trim().split("\n").map((l) => l.split("=")));
+import { McpClient, relayLoop, loadEnv } from "./mcp-client.mjs";
+const env = loadEnv();
 const tools = await new McpClient(env.SIMHOURS_TOOLS_MCP_URL, env.SIMHOURS_RELAY_KEY).init();
 const relay = await new McpClient(env.SIMHOURS_RELAY_MCP_URL, env.SIMHOURS_RELAY_KEY).init();
 const QUESTIONS = [ // the 21 questions from the run [log + repo mold.json]

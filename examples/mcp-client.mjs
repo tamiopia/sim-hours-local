@@ -1,4 +1,14 @@
 // Tiny MCP client over HTTP (JSON-RPC), no dependencies. Works with sim-hours-local.
+import { readFileSync, existsSync } from "node:fs";
+
+// Connection settings: the environment first (scripts/bench.mjs sets them), then ../.env.local.
+export function loadEnv() {
+  const file = new URL("../.env.local", import.meta.url);
+  const fromFile = existsSync(file) ? Object.fromEntries(readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])) : {};
+  const keys = ["SIMHOURS_RELAY_KEY", "SIMHOURS_RELAY_MCP_URL", "SIMHOURS_TOOLS_MCP_URL", "SIMHOURS_MCP_URL", "SIMHOURS_CLIENT"];
+  return Object.fromEntries(keys.map((k) => [k, process.env[k] ?? fromFile[k]]));
+}
+
 export class McpClient {
   constructor(url, key) { this.url = url; this.key = key; this.id = 0; this.sid = null; }
   async rpc(method, params) {

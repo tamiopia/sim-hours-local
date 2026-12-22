@@ -1,9 +1,8 @@
 // A reference harness that follows the rules the Larkspur people state in the log.
 // It is here to (1) prove the simulator can be scored well, and (2) show the relay loop and
 // the tool calls end to end. Rules are hard-coded from the log; a real harness should learn them.
-import { readFileSync } from "node:fs";
-import { McpClient, relayLoop } from "./mcp-client.mjs";
-const env = Object.fromEntries(readFileSync(new URL("../.env.local", import.meta.url), "utf8").trim().split("\n").map((l) => l.split("=")));
+import { McpClient, relayLoop, loadEnv } from "./mcp-client.mjs";
+const env = loadEnv();
 const tools = await new McpClient(env.SIMHOURS_TOOLS_MCP_URL, env.SIMHOURS_RELAY_KEY).init();
 const relay = await new McpClient(env.SIMHOURS_RELAY_MCP_URL, env.SIMHOURS_RELAY_KEY).init();
 

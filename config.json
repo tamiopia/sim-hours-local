@@ -1,5 +1,8 @@
 {
-  "server": { "port": 7400 },
+  "client": "larkspur",
+  "server": {
+    "port": 7400
+  },
   "endpoint": {
     "mode": "relay",
     "webhook_url": "http://127.0.0.1:8787/endpoint",
@@ -16,6 +19,12 @@
     "approval_delay_ms": 600000,
     "max_wait_ms": 3600000
   },
-  "personas": { "mode": "keyword" },
-  "engine": { "build_timeout_s": 600, "change_build_timeout_s": 300, "pace_ms": 0 }
+  "personas": {
+    "mode": "keyword"
+  },
+  "engine": {
+    "build_timeout_s": 600,
+    "change_build_timeout_s": 300,
+    "pace_ms": 0
+  }
 }

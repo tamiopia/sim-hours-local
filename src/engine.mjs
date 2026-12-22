@@ -1,9 +1,8 @@
 // Runs one practice run: order phase, acceptance phase on a virtual clock, then grading.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { buildWorld, orderArgs, DRIVER_PLAN, ACCEPTANCE_AT, FAULTS_AT } from "./world.mjs";
-import { WorldState } from "./tools.mjs";
-import { People, loadFacts } from "./personas.mjs";
+import { People, loadFacts } from "./people.mjs";
+import { getClient } from "./clients/index.mjs";
 import { EventLog } from "./events.mjs";
 import { grade, renderReport } from "./grader.mjs";
 import { sha256, H } from "./util.mjs";
@@ -18,14 +17,16 @@ export function makeKey(agentId) {
 
 export class Sim {
   // inbox and getKey come from the App, which owns the server, the relay inbox and the key.
-  constructor(cfg, baseDir, { inbox, getKey, label = "run", world = null } = {}) {
+  // client is a registry entry (src/clients); outDir is where runs/ go (defaults to baseDir).
+  constructor(cfg, baseDir, { inbox, getKey, label = "run", world = null, client = null, outDir = null } = {}) {
     this.cfg = cfg; this.baseDir = baseDir; this.label = label;
-    this.inbox = inbox; this.getKey = getKey; this.worldConn = world; this.productId = "prod-larkspur-order-1";
-    this.runId = `${label}-${new Date().toISOString().replace(/[:.]/g, "-")}`;
-    this.dir = `${baseDir}/runs/${this.runId}`; mkdirSync(this.dir, { recursive: true });
-    this.world = buildWorld(cfg.world);
-    this.people = new People(loadFacts(baseDir), cfg.personas.mode);
-    this.state = new WorldState(this.world, this.people, cfg.world, (k, a, p, tags) => this.log.emit(k, a, p, tags));
+    this.client = client ?? getClient(cfg.client);
+    this.inbox = inbox; this.getKey = getKey; this.worldConn = world; this.productId = this.client.product_id;
+    this.runId = `${label}-${this.client.id}-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+    this.dir = `${outDir ?? baseDir}/runs/${this.runId}`; mkdirSync(this.dir, { recursive: true });
+    this.world = this.client.buildWorld(cfg.world);
+    this.people = new People(this.client, loadFacts(baseDir, this.client), cfg.personas.mode);
+    this.state = new this.client.State(this.client, this.world, this.people, cfg.world, (k, a, p, tags) => this.log.emit(k, a, p, tags));
     this.log = new EventLog(`${this.dir}/events.jsonl`, () => this.state.now);
     this.answers = new Map(); // message_id -> {answers:[...]}
     this.pending = new Map(); // message_id -> resolve
@@ -51,7 +52,7 @@ export class Sim {
   // tools/relay-mock-test.mjs]. Contents of the real 751- and 169-byte args stay hidden in the log [log].
   contractArgs(tool, a) {
     const vnow = this.state.iso();
-    if (tool === "submit_order") return { order_id: a.order_id, run_id: this.runId, kind: a.kind === "change" ? "change" : "new", ...(a.kind === "change" ? { product_id: this.productId } : {}), client_name: a.client ?? "Larkspur Pantry", request_text: a.brief ?? a.change ?? "", world: this.worldConn, virtual_now: vnow };
+    if (tool === "submit_order") return { order_id: a.order_id, run_id: this.runId, kind: a.kind === "change" ? "change" : "new", ...(a.kind === "change" ? { product_id: this.productId } : {}), client_name: a.client ?? this.client.name, request_text: a.brief ?? a.change ?? "", world: this.worldConn, virtual_now: vnow };
     if (tool === "deliver") return { product_id: this.productId, request_id: a.request_id, kind: "ticket.created", virtual_now: vnow, payload: { ticket_id: a.ticket_id, ...(a.order_id ? { order_id: a.order_id } : {}) } };
     return a;
   }
@@ -118,8 +119,8 @@ export class Sim {
   async waitFor(pred, ms) { const end = Date.now() + ms; while (Date.now() < end) { if (pred()) return true; await sleep(200); } return pred(); }
 
   async run(onLine = () => {}) {
-    const st = this.state, L = this.log, cfg = this.cfg;
-    L.emit("run.started", "engine", { ai_mode: "local", solver_kind: "agent", world_seed: cfg.world.seed, start_iso: cfg.world.start_iso, note: "sim-hours-local, not the real service" });
+    const st = this.state, L = this.log, cfg = this.cfg, C = this.client;
+    L.emit("run.started", "engine", { client: C.id, client_name: C.name, ai_mode: "local", solver_kind: "agent", world_seed: cfg.world.seed, start_iso: cfg.world.start_iso, note: "sim-hours-local, not the real service" });
     L.emit("beat.fired", "engine", { beat_id: "b-page" });
     L.emit("phase.entered", "engine", { from_phase: null, iteration: 1, phase: "order" });
     onLine("Order phase: waiting for your harness to collect submit_order…");
@@ -128,7 +129,7 @@ export class Sim {
       if (!ok) onLine(`No relay poll after ${cfg.endpoint.connect_timeout_s}s. Sending anyway.`);
     }
     L.emit("driver.planned", "engine", { driver: "order", first_at_virtual_ms: 0, items: 1, iteration: 1, last_at_virtual_ms: 0, phase: "order" });
-    const orderRec = await this.send("submit_order", orderArgs(), { driver: "order", iteration: 1, n: 1, phase: "order" });
+    const orderRec = await this.send("submit_order", this.client.orderArgs(), { driver: "order", iteration: 1, n: 1, phase: "order" });
     this.orderRec = orderRec;
     L.emit("driver.drained", "engine", { delivered: orderRec.ok ? 1 : 0, driver: "order", iteration: 1, missed: orderRec.ok ? 0 : 1, phase: "order" });
     onLine(`submit_order answered (ok=${orderRec.ok}). Waiting for a release (mark_build_complete or record_artifact)…`);
@@ -136,19 +137,19 @@ export class Sim {
     if (!st.releases.length) onLine("No release recorded; going on to acceptance anyway (outcomes will still be graded).");
     L.emit("phase.exited", "engine", { exit: 0, iteration: 1, phase: "order", to: "acceptance" });
     st.currentPhase = "acceptance";
-    st.now = Math.max(st.now, ACCEPTANCE_AT);
+    st.now = Math.max(st.now, C.ACCEPTANCE_AT);
     L.emit("phase.entered", "engine", { from_phase: "order", iteration: 1, phase: "acceptance" });
 
-    const faults = [...FAULTS_AT];
-    const fire = (upto) => { while (faults.length && faults[0] <= upto) { const at = faults.shift(); const save = st.now; st.now = Math.max(st.now, at); L.emit("fault.injected", "engine", { fault_ref: `local-noop-${at / H}h`, effect: "none (the real fault's content is hidden in the log)" }); st.now = save; } };
-    fire(ACCEPTANCE_AT);
+    const faults = [...C.FAULTS_AT];
+    const fire = (upto) => { while (faults.length && faults[0] <= upto) { const at = faults.shift(); const save = st.now; st.now = Math.max(st.now, at); L.emit("fault.injected", "engine", C.faultInfo(at)); st.now = save; } };
+    fire(C.ACCEPTANCE_AT);
     const items = this.world.items;
-    for (const p of DRIVER_PLAN) {
+    for (const p of C.DRIVER_PLAN) {
       const mine = items.filter((i) => i.driver === p.driver);
       L.emit("driver.planned", "engine", { driver: p.driver, first_at_virtual_ms: mine[0]?.at ?? p.first, items: mine.length, iteration: 1, last_at_virtual_ms: mine.at(-1)?.at ?? p.last, phase: "acceptance" });
     }
-    const left = Object.fromEntries(DRIVER_PLAN.map((p) => [p.driver, items.filter((i) => i.driver === p.driver).length]));
-    const missed = Object.fromEntries(DRIVER_PLAN.map((p) => [p.driver, 0]));
+    const left = Object.fromEntries(C.DRIVER_PLAN.map((p) => [p.driver, items.filter((i) => i.driver === p.driver).length]));
+    const missed = Object.fromEntries(C.DRIVER_PLAN.map((p) => [p.driver, 0]));
     let idx = 0, done = 0;
     while (idx < items.length) {
       const at = items[idx].at; const group = [];
