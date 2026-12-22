@@ -28,6 +28,7 @@ export function describeClient(c) {
     defaults: c.defaults, traffic: c.traffic, hidden_requirements: c.REQUIREMENTS.length,
     people: c.VIEW.personas.map((p) => ({ id: p.id, name: p.display_name })),
     tools: Object.entries(c.TOOL_DEFS).filter(([, d]) => d.comp !== "core").map(([n]) => n),
+    timeline: { acceptance_ms: c.ACCEPTANCE_AT, end_ms: c.RUN_END, change_ms: c.DRIVER_PLAN.find((p) => p.driver === "change-order")?.first ?? null, faults_ms: c.FAULTS_AT, fault_window_ms: c.FAULT_WINDOW_MS ?? 0 },
   };
 }
 export const listClients = () => Object.values(CLIENTS).map(describeClient);

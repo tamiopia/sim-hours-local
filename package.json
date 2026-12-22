@@ -1,0 +1,14 @@
+{
+  "name": "sim-hours-local",
+  "version": "0.3.0",
+  "description": "A local, offline stand-in for 10 Academy's Sim Hours with pluggable client worlds (Larkspur Pantry, Kilima Home).",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node sim.mjs",
+    "clients": "node sim.mjs clients",
+    "test": "node --test test/*.test.mjs",
+    "bench": "node scripts/bench.mjs --matrix"
+  }
+}

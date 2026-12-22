@@ -27,7 +27,7 @@ if (cmd === "clients") {
   console.log("Pick one with --client <id>, SIMHOURS_CLIENT=<id>, \"client\" in config.json, or the selector on the page.");
   process.exit(0);
 }
-const app = await new App(cfg, base, { mode: flag("mode"), webhook_url: flag("webhook"), key: flag("key"), client: flag("client") }).start();
+const app = await new App(cfg, base, { mode: flag("mode"), webhook_url: flag("webhook"), key: flag("key"), client: flag("client"), start: flag("start") }).start();
 const h = app.host;
 console.log(`sim-hours-local on ${h}  (offline; local test key only, never your real Sim Hours key)
   client    : ${app.client.name} (${app.client.id}). Change it with --client or on the page.
@@ -46,7 +46,7 @@ try {
     const c = await app.contract();
     console.log("\n" + c.results.map((x) => `${x.ok ? "PASS" : "FAIL"}  ${x.id}  ${x.rule}${x.note && !x.ok ? `  (${x.note})` : ""}`).join("\n") + "\n\nAll 11 rules are inferred; the real list is not public.");
   } else {
-    await app.run({ with_check: argv.includes("--with-check"), seed: flag("seed"), scale: flag("scale"), pace_ms: flag("pace"), start: flag("start") });
+    await app.run({ with_check: argv.includes("--with-check"), seed: flag("seed"), scale: flag("scale"), pace_ms: flag("pace") });
     console.log("\n" + app.lastRun.debriefMd);
     if (!argv.includes("--exit")) await keepOpen();
   }

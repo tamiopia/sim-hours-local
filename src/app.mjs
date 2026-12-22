@@ -26,6 +26,7 @@ export class App {
     if (overrides.mode) this.reg.mode = overrides.mode;
     if (overrides.webhook_url) { this.reg.webhook_url = overrides.webhook_url; this.reg.mode = "http"; }
     if (overrides.key) this.reg.key = overrides.key;
+    this.startOverride = overrides.start ?? null; // --start applies to every run from the page too
     this.keyReveal = false;
     if (!this.reg.key) this.rotate(); else this.save();
     this.inbox = new Inbox({ ack_timeout_ms: cfg.endpoint.ack_timeout_s * 1000 }, (...a) => this.current?._onReply(...a), (x) => this.say(x));
@@ -64,7 +65,8 @@ export class App {
     // config.json's world.seed and world.start_iso are Larkspur's (as before); other clients bring their own.
     if (C.id !== "larkspur") { c.world.seed = C.defaults.seed; c.world.start_iso = C.defaults.start_iso; }
     if (over.seed !== undefined && over.seed !== "" && over.seed !== null) c.world.seed = Number(over.seed);
-    if (over.start) c.world.start_iso = new Date(over.start).toISOString();
+    const start = over.start ?? this.startOverride;
+    if (start) c.world.start_iso = new Date(start).toISOString();
     if (over.scale) c.world.scale = Number(over.scale);
     if (over.pace_ms !== undefined && over.pace_ms !== "" && over.pace_ms !== null) c.engine.pace_ms = Number(over.pace_ms);
     return c;

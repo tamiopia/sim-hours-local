@@ -40,6 +40,7 @@ export function kilimaDesk(tools) {
       await call("report_change_live", { version });
       return { accepted: true, message: "change accepted", product_id: args.product_id };
     }
+    handledOrders.clear(); changed = false; version = "1.0.0"; // a new order is a new run
     for (const [p, q] of QUESTIONS) await call("ask_person", { persona_id: p, question: q });
     await call("mark_build_complete", { version, notes: "first release" });
     return { accepted: true, message: "order accepted", product_id: args.product_id ?? "prod-kilima-care-1" };

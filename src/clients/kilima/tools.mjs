@@ -96,6 +96,7 @@ export class KilimaState extends CoreState {
       payment_method: o.payment_method,
       dispatched_at: this.now >= o.dispatch_at ? this.eat(o.dispatch_at) : null,
       delivered_at: o.delivered_at !== null && this.now >= o.delivered_at ? this.eat(o.delivered_at) : null,
+      returns: this.returns.filter((x) => x.order_id === o.ref).map((x) => ({ rma: x.rma, sku: x.sku, qty: x.qty, reason: x.reason, opened_at: this.eat(x.at) })),
     };
   }
   t_orders_get({ order_id }) { return { order: this.orderView(this.order(order_id)) }; }
@@ -174,7 +175,7 @@ export class KilimaState extends CoreState {
     const seen = ev.filter((e) => e.at <= this.now).sort((x, y) => x.at - y.at);
     const delivered = o.delivered_at !== null && this.now >= o.delivered_at;
     const status = this.now < o.dispatch_at ? "processing" : delivered ? "delivered" : seen.at(-1)?.event === "Out for delivery" ? "out_for_delivery" : "in_transit";
-    return { shipment: { order_ref: o.ref, courier: o.courier, awb: o.awb, status, events: seen.map((e) => ({ at: this.eat(e.at), location: e.location, event: e.event })), proof_of_delivery: delivered ? { signed_by: this.w.customers[o.customer_id].name.split(" ")[0] } : null } };
+    return { shipment: { order_ref: o.ref, courier: o.courier, awb: o.awb, status, events: seen.map((e) => ({ at: this.eat(e.at), location: e.location, event: e.event })), proof_of_delivery: delivered ? { signed_by: this.w.customers[o.customer_id].name.split(" ")[0] } : null, claims: this.claims.filter((c) => c.order_id === o.ref).map((c) => ({ claim_id: c.claim_id, sku: c.sku, qty: c.qty, opened_at: this.eat(c.at) })) } };
   }
   _lineQty(o, sku, qty) {
     const l = o.lines.find((x) => x.sku === sku);

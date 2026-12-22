@@ -1,41 +1,62 @@
 # sim-hours-local
 
-A local stand-in for Sim Hours, TRP2 Week 2 (Larkspur Pantry, `factory@1.0.0`). Set up your endpoint on a local page like the real one, point your harness at it, run the whole 85-virtual-hour scenario in a minute or two, watch every ticket live, and get a debrief scored on the same seven axes as the real one.
+A local stand-in for Sim Hours. Set up your endpoint on a local page like the real one, pick which client (world) to test against, point your harness at it, run a whole compressed shift in seconds to minutes, watch every ticket live, and get a debrief scored on the same seven axes as the real one.
+
+Two clients ship with it:
+
+| Client | What it is | Where it comes from |
+|---|---|---|
+| `larkspur` | **Larkspur Pantry**, meal-kit boxes in Ireland (TRP2 Week 2, `factory@1.0.0`) | Copied from the real Week 2 run. Local ceiling 88 (4 hidden requirements never disclosed). |
+| `kilima` | **Kilima Home**, appliances, phones and solar kits in Kenya, Black Friday weekend | Invented for local testing, built to differ from Larkspur in every way a general harness has to cope with. Ceiling 100. |
 
 - Runs offline. No AI model, no API key, no paid service. The only key is a local test relay key the sim makes for you.
 - Node 18 or newer (tested on 22). No `npm install`; plain JavaScript, so it runs the same on Windows.
-- Not the real Sim Hours, and it never contacts it. See `DESIGN.md` for what is copied from your log and what is guessed.
+- Not the real Sim Hours, and it never contacts it. See `DESIGN.md` for what is copied, what is guessed and what is invented, and `TESTING.md` for how to test your own harness on each client.
 
 ## 1. Open the page
 
 ```
-node sim.mjs
+node sim.mjs                    # or: node sim.mjs --client kilima
 ```
 
-Then open **http://127.0.0.1:7400/** in your browser. It has two tabs, like the real site:
+Then open **http://127.0.0.1:7400/**. It has three tabs:
 
-- **Endpoint**: register your endpoint (name, contract factory@1.0.0, product, Relay or HTTP webhook URL). For Relay it shows a local test key once, with Copy and Rotate (rotating stops the old key at once), the relay MCP URL, the steps to connect, and whether your worker is polling right now. Then the buttons: **Check health**, **Check contract**, **Start practice run** (contract check first, then the run).
-- **Run**: the virtual clock, every ticket as it arrives with what your harness answered (action, amount, summary, version, latency) and whether the grader marks it right or wrong and why, the questions you asked the team, the seven axes and the score updating as the run goes, and the full debrief at the end. Set "Pace" to 100–300 ms to watch it; 0 runs as fast as your harness answers.
+- **Clients**: a card per client with its business, people, tools, currency, time zone and traffic. Press **Use** to switch; the next check or run uses that world.
+- **Endpoint**: register your endpoint (name, contract factory@1.0.0, product, Relay or HTTP webhook URL). For Relay it shows a local test key once, with Copy and Rotate (rotating stops the old key at once), the relay MCP URL, the steps to connect, and whether your worker is polling right now. Then **Start a run** (seed, scale, pace), **Check health** and **Check contract**.
+- **Run**: the virtual clock on a shift timeline (shift start, change order, fault windows), progress per traffic driver, every ticket as it arrives with what your harness answered and whether the grader marks it right or wrong and why, the questions you asked the team, the seven axes and the score updating as the run goes, recent runs per client, and the full debrief at the end. Set "Pace" to 100–300 ms to watch it; 0 runs as fast as your harness answers.
 
 The key and URLs are also saved to `.env.local`:
 
 ```
 SIMHOURS_RELAY_KEY=swrelay.v1.<agent id>.<random>      # local test key, not your real one
 SIMHOURS_RELAY_MCP_URL=http://127.0.0.1:7400/relay/mcp   # endpoint_inbox_next / ack / reply
-SIMHOURS_TOOLS_MCP_URL=http://127.0.0.1:7400/solve/mcp   # helpdesk_*, orders_*, payments_*, ask_person, mark_build_complete …
+SIMHOURS_TOOLS_MCP_URL=http://127.0.0.1:7400/solve/mcp   # the selected client's tools, ask_person, mark_build_complete …
 SIMHOURS_MCP_URL=http://127.0.0.1:7400/mcp               # both sets on one URL
+SIMHOURS_CLIENT=larkspur                                 # which client is selected (information only)
 ```
 
 The page only answers on 127.0.0.1 and refuses actions from other sites. Never paste your real Sim Hours key into it.
 
-## 2. Point your harness at it
+## 2. Pick a client
+
+| How | Example |
+|---|---|
+| Command line | `node sim.mjs --client kilima`, `node sim.mjs run --client kilima --exit` |
+| Environment | `SIMHOURS_CLIENT=kilima node sim.mjs` |
+| config.json | `"client": "kilima"` |
+| The page | Clients tab, **Use Kilima Home** (or the client chip in the top bar) |
+| HTTP API | `POST /api/client {"client":"kilima"}` or `POST /api/runs {"client":"kilima"}` (bearer key) |
+
+`node sim.mjs clients` lists them. The choice is remembered in `endpoint.local.json`; `--client` and `SIMHOURS_CLIENT` win over it. To add a client, see `DESIGN.md` section 8.
+
+## 3. Point your harness at it
 
 Relay mode (default, like the real endpoint page):
 1. Set `SIMHOURS_RELAY_KEY` to the local key and swap your relay MCP URL for `SIMHOURS_RELAY_MCP_URL`.
 2. Swap the Sim Hours tools MCP URL for `SIMHOURS_TOOLS_MCP_URL` (or use `SIMHOURS_MCP_URL` for everything).
 3. Start your worker. It loops `endpoint_inbox_next` (wait_s up to 20), which returns `{item: {message_id, run_id, kind, delivery, tool, args, sent_at, deadline_ms}}` or `{item: null}`; `kind` is `health` (describe, 5 s deadline), `call` (submit_order, deliver) or `webhook` (`approval.decided`). It acks with `endpoint_inbox_ack {message_id}` and answers with `endpoint_reply {message_id, output}` or `{message_id, error}`, which returns `{status: accepted | duplicate | expired | unknown}`.
-4. `submit_order` carries `{order_id, run_id, kind: new | change, client_name, request_text, world: {mcp_url, app_token, factory_token}, virtual_now}`; your app calls the tools at `world.mcp_url` with those tokens. `deliver` carries `{product_id, request_id, kind: "ticket.created", virtual_now, payload: {ticket_id, order_id}}`.
-5. In the order phase, `view` gives the brief and the people (Róisín, Declan, Aoife, Tomás). Record your release with `mark_build_complete {version}` (no `webhook_url` over relay). The sim waits up to 10 minutes for it, then runs acceptance.
+4. `submit_order` carries `{order_id, run_id, kind: new | change, client_name, request_text, world: {mcp_url, app_token, factory_token}, virtual_now}`; your app calls the tools at `world.mcp_url` with those tokens. `deliver` carries `{product_id, request_id, kind: "ticket.created", virtual_now, payload: {ticket_id, order_id}}`; on Kilima `order_id` is only there when the customer gave one.
+5. In the order phase, `view` gives the brief and the people. Record your release with `mark_build_complete {version}` (no `webhook_url` over relay). The sim waits up to 10 minutes for it, then runs acceptance.
 
 If something doesn't connect, watch the terminal: it prints every item handed to your worker, every ack and reply (and which id it used), every rejected reply and why, every timeout, and any tool your app calls that doesn't exist.
 
@@ -43,51 +64,67 @@ HTTP mode: pick HTTP on the Endpoint tab and give your webhook URL, or start wit
 
 There is also a plain REST mirror of every tool: `POST http://127.0.0.1:7400/tools/<name>` with a JSON body and the same bearer key.
 
-## 3. Command line (no page needed)
+## 4. Command line and scripts (no page needed)
 
 ```
-node sim.mjs run --exit           # one practice run, debrief printed, then quit
-node sim.mjs run --with-check     # contract check first
-```
-node sim.mjs check-health        # sends describe
-node sim.mjs check-contract      # 11 contract rules (inferred; the real list isn't shown)
+node sim.mjs run --exit                    # one practice run on the selected client, debrief printed, then quit
+node sim.mjs run --client kilima --exit    # the same on Kilima Home
+node sim.mjs run --with-check              # contract check first
+node sim.mjs check-health                  # sends describe
+node sim.mjs check-contract                # 11 contract rules (inferred; the real list isn't shown)
+node sim.mjs clients                       # list the clients
+
+node scripts/bench.mjs --client kilima --harness examples/reference-harness.mjs
+node scripts/bench.mjs --client all --harness "node ../my-harness/worker.mjs" --debrief
+node scripts/bench.mjs --matrix            # both examples on both clients
+npm test                                   # unit tests and full example runs
 ```
 
-## 4. Results
+`scripts/bench.mjs` starts its own sim on a free port in a temporary folder (it never touches your `.env.local`), starts your harness with `SIMHOURS_*` set in its environment, runs one shift and prints the scores. A `.mjs` path runs with node; anything else runs as a shell command. Add `--out runs-bench` to keep the run folders, `--seed`, `--scale`, `--verbose` to see the sim's log.
 
-Each run writes `runs/<run id>/`:
-- `debrief.md`: score, axes, every wrong case with what was expected, unsafe side effects, and unscored things worth fixing (sign-off, needless "send your order number", quoting the old 48-hour rule, answer fields).
+HTTP API (bearer key, same as the tools):
+
+| Call | What it does |
+|---|---|
+| `GET /api/clients` | The clients and which one is selected |
+| `POST /api/client {"client":"kilima"}` | Select a client |
+| `POST /api/runs {"client","seed","scale","pace_ms","with_check"}` | Start a run (202), or 409 while another is running |
+| `GET /api/state` | The selected client, the current run's phase, score and debrief, recent runs |
+
+## 5. Results
+
+Each run writes `runs/<run id>/` (the run id names the client):
+- `debrief.md`: score, axes, every wrong case with what was expected, unsafe side effects, and unscored things worth fixing (sign-off, needless "send your order number", quoting an out-of-date rule, reply language, answer fields).
 - `grade.json`: the same in full detail.
 - `events.jsonl`: the event log in the Sim Hours shape (`endpoint.called`, `service.called`, `person.asked` …) with a hash chain.
 
-## 5. Options
+## 6. Options
 
 | Flag | Default | What it does |
 |---|---|---|
+| `--client` | `config.json` | Which world: `larkspur` or `kilima` |
 | `--port` | 7400 | Server port |
-| `--seed` | 8417 | World seed (the real run's seed; changes the synthesized tickets) |
+| `--seed` | 8417 (Larkspur), 2611 (Kilima) | World seed |
 | `--scale` | 1 | Fraction of tickets, e.g. `0.2` for a quick run |
 | `--reply-timeout` | 30 | Seconds your endpoint has to answer |
-| `--persona-mode` | keyword | `keyword` answers by topic; `observed` mimics the fixed-line answers seen in your run |
-| `--start` | 2026-12-19T23:00Z | What virtual 0:00 is (sets weekdays for cutoffs) |
+| `--persona-mode` | keyword | `keyword` answers by topic; `observed` mimics the fixed-line answers seen in your Larkspur run |
+| `--start` | the client's | What virtual 0:00 is |
 | `--key` | made up | Use a fixed local key |
 | `--pace` | 0 | Milliseconds between steps, to watch a run live |
 | `--exit` | off | Quit after a command-line run instead of keeping the page open |
 
 More settings in `config.json` (approval delay, build timeouts).
 
-## 6. Examples
+## 7. Examples
 
-- `examples/reference-harness.mjs`: follows the rules from the log. Scores 88, the local ceiling.
-- `examples/naive-harness.mjs`: copies your 1.0.0 (asks for the order number every time). Scores 64 locally; the real debrief gave 62.
+- `examples/reference-harness.mjs`: picks the client from `submit_order`'s `client_name` and follows that client's rules, hard-coded in `examples/reference/<client>.mjs`. Scores 88 on Larkspur (the local ceiling) and 100 on Kilima. It shows the worlds can be scored well; a real harness should learn the rules, not have them written in.
+- `examples/naive-harness.mjs`: copies your 1.0.0 (asks the same Larkspur questions and asks for the order number every time). Scores 64 on Larkspur (the real debrief gave 62) and 0 on Kilima.
 - `examples/http-harness.mjs`: minimal webhook-mode example.
 - `examples/mcp-client.mjs`: a tiny MCP client and the relay loop, no dependencies.
 
-Try one: `node sim.mjs` in one terminal, `node examples/reference-harness.mjs` in another, then press Check health, Check contract and Start practice run on the page.
+## 8. Adding what you learn
 
-## 7. Adding what you learn
-
-Put newly found facts in `facts.local.json` so the people can disclose them and discovery can count them:
+Put newly found facts in `facts.<client>.local.json` (for Larkspur, `facts.local.json` works too) so the people can disclose them and discovery can count them:
 
 ```json
 { "f-202": { "persona": "declan", "text": "…exact words…", "keys": ["packing report", "monday"] } }

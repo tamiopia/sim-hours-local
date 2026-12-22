@@ -27,7 +27,7 @@ export default {
   shift_label: "Friday 08:00 to Monday 08:00, Nairobi time (Black Friday weekend)",
   traffic: world.DRIVER_PLAN.map((p) => ({ driver: p.driver, prefix: p.prefix, items: p.items, graded: ["shift", "repeat-customer", "change-order"].includes(p.driver) })),
   VIEW, TOOL_DEFS, State: KilimaState,
-  DRIVER_PLAN: world.DRIVER_PLAN, ACCEPTANCE_AT: world.ACCEPTANCE_AT, FAULTS_AT: world.FAULTS_AT, RUN_END: world.RUN_END,
+  DRIVER_PLAN: world.DRIVER_PLAN, ACCEPTANCE_AT: world.ACCEPTANCE_AT, FAULTS_AT: world.FAULTS_AT, FAULT_WINDOW_MS: world.FAULT_WINDOW, RUN_END: world.RUN_END,
   buildWorld: world.buildWorld, orderArgs: world.orderArgs, changeOrderArgs: world.changeOrderArgs,
   faultInfo: (at) => ({ fault_ref: `kilima-load-${at / H}h`, effect: "for 3 virtual hours: every 5th helpdesk_get_ticket or orders_get fails with a retryable 503; every 4th payments_refund or payments_issue_credit goes through but answers with a timeout" }),
   KNOWN_FACTS: people.KNOWN_FACTS, REQUIREMENTS: people.REQUIREMENTS, FILLERS: people.FILLERS, ROLES: people.ROLES,

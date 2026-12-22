@@ -128,7 +128,7 @@ export function buildWorld(cfg) {
   const r = rng(cfg.seed);
   const start = cfg.start_iso;
   const scale = cfg.scale ?? 1;
-  const world = { start, customers: {}, orders: {}, tickets: {}, items: [], payments_seq: 0 };
+  const world = { start, customers: {}, orders: {}, tickets: {}, items: [] };
   const usedRefs = new Set(), usedTickets = new Set(), usedPhones = new Set();
 
   const ref = () => { let x; do x = `KH-26-${r.int(1000, 9899)}`; while (usedRefs.has(x)); usedRefs.add(x); return x; };
@@ -175,9 +175,11 @@ export function buildWorld(cfg) {
   const shiftTimes = spread(r, { ...plan.shift, items: nShift }, 0.6);
   let seq = 0;
 
+  const seen = {};
   deck.forEach((recipe, i) => {
     const at = shiftTimes[i];
-    const t = mkShiftTicket(r, recipe, at, i + 1, { mkCustomer, mkOrder, ticketId, pay, promo, filler, CHEAP, MID, BIG, start });
+    const nth = (seen[recipe] = (seen[recipe] ?? -1) + 1); // the nth ticket of this recipe, so price bands are always covered
+    const t = mkShiftTicket(r, recipe, at, i + 1, { mkCustomer, mkOrder, ticketId, pay, promo, filler, CHEAP, MID, BIG, start, nth });
     world.tickets[t.ticket_id] = t;
     world.items.push({ at, driver: "shift", n: i + 1, tool: "deliver", case_id: t.ticket_id, args: deliverArgs(t), seq: seq++ });
   });
@@ -247,8 +249,12 @@ export function changeOrderArgs() {
 function refText(r, o) { return r.weighted([[o.ref, 5], [o.ref.replace(/^KH-/, ""), 2], [`#${o.ref.slice(-4)}`, 1]]); }
 
 function mkShiftTicket(r, recipe, at, k, h) {
-  const { mkCustomer, mkOrder, ticketId, pay, promo, filler, CHEAP, MID, BIG, start } = h;
+  const { mkCustomer, mkOrder, ticketId, pay, promo, filler, CHEAP, MID, BIG, start, nth } = h;
   const biz = recipe === "biz_missing";
+  // Price bands rotate so every seed has cases under, between and over the approval thresholds
+  // (KES 10,000 after the change order, KES 20,000 before it).
+  const BAND = ["cheap", "over20k", "cheap", "10to20k", "mid", "over20k", "cheap", "10to20k", "mid"];
+  const BANDS = { cheap: CHEAP, mid: MID, "10to20k": ["KH-WTR-D"], over20k: ["KH-SOL-KIT", "KH-TV-43", "KH-FRG-138"] };
   const cust = mkCustomer(biz);
   const id = ticketId();
   let o = null, text, subject, facts = {}, attachments = [], channel = r.weighted([["whatsapp", 5], ["email", 3], ["webchat", 2]]);
@@ -257,8 +263,8 @@ function mkShiftTicket(r, recipe, at, k, h) {
   const sku = (pool) => r.pick(pool);
   switch (recipe) {
     case "missing_units": case "missing_units_sw": {
-      const band = r.weighted([["cheap", 5], ["mid", 2], ["big", 2]]);
-      const s = sku(band === "cheap" ? CHEAP : band === "mid" ? MID : ["KH-WTR-D", "KH-WTR-D", "KH-PHN-A15", "KH-SOL-KIT"]);
+      const band = recipe === "missing_units_sw" ? r.pick(["cheap", "mid"]) : BAND[nth % BAND.length];
+      const s = sku(BANDS[band]);
       const n = band === "cheap" ? r.int(3, 8) : 2, miss = band === "cheap" ? r.int(1, n - 1) : 1;
       o = mkOrder(cust, [{ sku: s, qty: n }, ...filler(s)], { pay: pay(), promo: promo(), ...delivered(r.int(4, 40)) });
       const p = bySku[s], rt = refText(r, o);
@@ -286,7 +292,7 @@ function mkShiftTicket(r, recipe, at, k, h) {
       break;
     }
     case "damaged_photo": case "damaged_no_photo": {
-      const s = sku(r.chance(0.5) ? [...MID, "KH-KET-17", "KH-PWR-20"] : BIG);
+      const s = sku(nth % 2 ? BIG : [...MID, "KH-KET-17", "KH-PWR-20"]);
       const q = r.chance(0.8) ? 1 : 2, dmg = 1;
       o = mkOrder(cust, [{ sku: s, qty: q }, ...filler(s)], { pay: pay(), promo: promo(), ...delivered(r.int(2, 30)) });
       const p = bySku[s], rt = refText(r, o);
@@ -332,7 +338,7 @@ function mkShiftTicket(r, recipe, at, k, h) {
       break;
     }
     case "lost_parcel": {
-      const s = sku(r.chance(0.5) ? MID : BIG);
+      const s = sku(nth % 2 ? MID : BANDS.over20k);
       o = mkOrder(cust, [{ sku: s, qty: 1 }, ...filler(s)], { pay: pay(), promo: promo(), placed_at: at - 7 * 24 * H, dispatch_at: at - 5 * 24 * H, delivered_at: null, lost: true });
       o.last_scan_at = o.dispatch_at + r.int(4, 18) * H; // more than 72 h before the ticket
       subject = "Order not received";

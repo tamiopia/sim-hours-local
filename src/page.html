@@ -1,1 +1,533 @@
-<!doctype html><title>Sim Hours</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sim Hours · local</title>
+<style>
+:root{
+  --bg:#07090f;--bg2:#0c1020;--panel:rgba(20,25,41,.72);--panel-solid:#121729;--line:rgba(148,163,199,.14);--line2:rgba(148,163,199,.26);
+  --text:#eef1fa;--muted:#8d97b5;--faint:#5d6788;--ok:#34d399;--bad:#fb7185;--warn:#fbbf24;--info:#60a5fa;
+  --brand:#7c5cff;--brand2:#b8a6ff;--field:rgba(8,11,22,.7);--shadow:0 20px 60px -24px rgba(0,0,0,.65);
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: light){:root{
+  --bg:#f3f5fb;--bg2:#e9edf8;--panel:rgba(255,255,255,.82);--panel-solid:#fff;--line:rgba(30,41,82,.1);--line2:rgba(30,41,82,.2);
+  --text:#121729;--muted:#55607e;--faint:#8a93ad;--ok:#059669;--bad:#e11d48;--warn:#b45309;--info:#2563eb;--field:#fff;--shadow:0 18px 50px -28px rgba(30,41,82,.35);
+}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;background:
+  radial-gradient(40vmax 40vmax at 12% 8%,color-mix(in srgb,var(--brand) 32%,transparent),transparent 70%),
+  radial-gradient(36vmax 36vmax at 92% 18%,color-mix(in srgb,var(--brand2) 20%,transparent),transparent 70%),
+  radial-gradient(50vmax 40vmax at 60% 110%,color-mix(in srgb,var(--brand) 16%,transparent),transparent 70%),var(--bg);
+  transition:background .6s ease}
+a{color:var(--brand2)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 24px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(14px) saturate(1.4);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em;font-size:15px;white-space:nowrap}
+.logo i{width:28px;height:28px;border-radius:9px;background:conic-gradient(from 210deg,var(--brand),var(--brand2),var(--brand));box-shadow:0 0 22px -4px var(--brand);display:grid;place-items:center}
+.logo i::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 70%,transparent)}
+.logo small{color:var(--muted);font-weight:500;margin-left:2px}
+.tabs{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-left:12px}
+.tabs button{border:0;background:none;padding:6px 14px;border-radius:9px;cursor:pointer;color:var(--muted);font-weight:550}
+.tabs button.on{background:color-mix(in srgb,var(--brand) 22%,transparent);color:var(--text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent)}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12.5px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.dot.live{background:var(--ok);box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent);animation:pulse 1.8s infinite}
+.dot.off{background:var(--warn)}
+@keyframes pulse{70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.client-pill{cursor:pointer;color:var(--text);font-weight:550}
+.mono-badge{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;font-size:10.5px;font-weight:750;color:#fff;background:linear-gradient(135deg,var(--brand),color-mix(in srgb,var(--brand) 60%,#000))}
+.busy{color:var(--brand2);border-color:color-mix(in srgb,var(--brand) 45%,transparent)}
+.busy::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+main{max-width:1440px;margin:0 auto;padding:22px 24px 60px}
+.hidden{display:none!important}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:18px}
+@media (max-width:1100px){.grid{grid-template-columns:1fr}}
+.col{display:grid;gap:18px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+.card h2{margin:0 0 14px;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.card h2 .count{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;color:var(--faint)}
+.hero{padding:26px 28px;position:relative;overflow:hidden}
+.hero h1{margin:0;font-size:28px;letter-spacing:-.025em;line-height:1.15}
+.hero p{margin:8px 0 0;color:var(--muted);max-width:760px}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--brand2);font-weight:650;margin-bottom:6px}
+
+/* client cards */
+.clients{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:18px}
+@media (max-width:520px){.clients{grid-template-columns:1fr}}
+.client{--c:#7c5cff;--c2:#b8a6ff;position:relative;border-radius:20px;padding:22px;border:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 16%,var(--panel-solid)),var(--panel-solid) 55%);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px;transition:transform .2s ease,border-color .2s ease}
+.client:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--c) 50%,transparent)}
+.client.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 24px 70px -30px var(--c)}
+.client .head{display:flex;gap:14px;align-items:center}
+.client .mark{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 55%,#000));box-shadow:0 10px 30px -10px var(--c)}
+.client h3{margin:0;font-size:19px;letter-spacing:-.015em}
+.client .tag{color:var(--muted);font-size:13px}
+.client .sum{color:var(--muted);font-size:13.5px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:color-mix(in srgb,var(--panel-solid) 70%,transparent)}
+.stat b{display:block;font-size:17px;letter-spacing:-.01em}
+.stat span{font-size:11.5px;color:var(--muted)}
+.people{display:flex;flex-wrap:wrap;gap:6px}
+.person{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;padding:3px 10px 3px 3px;border-radius:999px;border:1px solid var(--line);background:var(--field)}
+.av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;color:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:5px}
+.tool{font:11.5px var(--mono);padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--text);border:1px solid color-mix(in srgb,var(--c) 25%,transparent)}
+.traffic{display:flex;height:9px;border-radius:99px;overflow:hidden;background:var(--line)}
+.traffic i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend span i{width:8px;height:8px;border-radius:2px}
+.client .foot{display:flex;gap:10px;align-items:center;margin-top:auto}
+.note{font-size:12px;color:var(--faint)}
+details.more summary{cursor:pointer;color:var(--muted);font-size:12.5px;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"▸ ";color:var(--faint)}
+details.more[open] summary::before{content:"▾ "}
+
+/* forms and buttons */
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px;font-weight:550}
+input,select{width:100%;padding:9px 12px;border-radius:11px;border:1px solid var(--line2);background:var(--field);color:var(--text);font:inherit;transition:border-color .15s}
+input:focus,select:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 25%,transparent)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>.grow{flex:1;min-width:110px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{margin:0;display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border:1px solid var(--line2);border-radius:12px;cursor:pointer;color:var(--text);font-weight:500;background:var(--field)}
+.seg label small{display:block;color:var(--muted);font-weight:400}
+.seg input{width:auto;margin-top:3px;accent-color:var(--brand)}
+.seg label:has(input:checked){border-color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,var(--field))}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:11px;padding:9px 16px;cursor:pointer;font-weight:600;color:#fff;background:linear-gradient(135deg,var(--brand),color-mix(in srgb,var(--brand) 65%,#000));box-shadow:0 10px 24px -12px var(--brand);transition:transform .12s ease,filter .12s}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:translateY(1px)}
+.btn.big{padding:12px 20px;font-size:15px}
+.ghost{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--field);border-radius:10px;padding:7px 12px;cursor:pointer;font-weight:550}
+.ghost:hover{border-color:var(--brand)}
+.ghost.sm{padding:4px 10px;font-size:12.5px}
+.danger{color:var(--bad)!important}
+button:disabled{opacity:.45;cursor:not-allowed}
+.check{display:flex;gap:9px;align-items:center;color:var(--text);font-weight:500;margin-top:12px}
+.check input{width:auto;accent-color:var(--brand)}
+
+code,.mono{font:12.5px var(--mono)}
+.key{font:13px var(--mono);padding:12px 14px;border:1px dashed var(--line2);border-radius:12px;word-break:break-all;margin:8px 0;background:var(--field)}
+.kv{display:grid;grid-template-columns:120px 1fr auto;gap:8px 10px;align-items:center;margin-top:12px}
+.kv>span{font-size:12px;color:var(--muted)}
+.kv>div{word-break:break-all}
+ol.steps{margin:8px 0 0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:5px 0 5px 34px;color:var(--muted);font-size:13px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:var(--text);background:color-mix(in srgb,var(--brand) 25%,transparent)}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.small{font-size:12.5px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.status-line{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.checks-list{margin-top:12px;display:grid;gap:6px}
+.rule{display:grid;grid-template-columns:52px 38px 1fr;gap:8px;font-size:12.5px;align-items:start;padding:6px 8px;border-radius:9px;background:var(--field)}
+.badge{display:inline-flex;justify-content:center;padding:1px 7px;border-radius:6px;font-weight:700;font-size:11px;letter-spacing:.03em}
+.badge.ok{background:color-mix(in srgb,var(--ok) 16%,transparent)}.badge.bad{background:color-mix(in srgb,var(--bad) 16%,transparent)}
+pre{white-space:pre-wrap;font:12px/1.55 var(--mono);margin:0}
+.log{max-height:300px;overflow:auto;padding:10px 12px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
+
+/* run */
+.runbar{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center}
+@media (max-width:800px){.runbar{grid-template-columns:1fr}}
+.clock{font:700 34px/1 var(--mono);letter-spacing:-.02em}
+.clock small{display:block;font:500 12px Inter,system-ui,sans-serif;color:var(--muted);margin-top:6px;letter-spacing:0}
+.timeline{position:relative;height:44px}
+.track{position:absolute;left:0;right:0;top:18px;height:8px;border-radius:99px;background:var(--line)}
+.fill{position:absolute;left:0;top:18px;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--brand),var(--brand2));transition:width .6s ease}
+.fault{position:absolute;top:14px;height:16px;border-radius:5px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warn) 45%,transparent) 0 4px,transparent 4px 8px);border:1px solid color-mix(in srgb,var(--warn) 50%,transparent)}
+.mark{position:absolute;top:8px;width:2px;height:28px;background:var(--text);opacity:.7}
+.mark span,.fault span{position:absolute;top:30px;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+.fault span{left:50%;top:18px}
+.mark span{left:1px}
+.timeline .now{position:absolute;top:12px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:var(--panel-solid);border:3px solid var(--brand2);box-shadow:0 0 18px var(--brand);transition:left .6s ease}
+.pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.drivers{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
+.drv{padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--field)}
+.drv .t{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.drv .b{height:4px;border-radius:9px;background:var(--line);margin-top:7px;overflow:hidden}
+.drv .b i{display:block;height:100%;background:var(--brand2)}
+.scorebox{display:flex;gap:18px;align-items:center}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .v b{font-size:38px;letter-spacing:-.04em;line-height:1}
+.ring .v small{display:block;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.axes{flex:1;display:grid;gap:9px}
+.ax .t{display:flex;justify-content:space-between;font-size:12.5px}
+.ax .t span{color:var(--muted)}
+.ax .b{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:4px}
+.ax .b i{display:block;height:100%;border-radius:9px;transition:width .6s ease}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.filters{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:11px;background:var(--field)}
+.filters button{border:0;background:none;padding:5px 11px;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:550;font-size:12.5px}
+.filters button.on{background:color-mix(in srgb,var(--brand) 22%,transparent);color:var(--text)}
+.search{max-width:240px}
+.feed{display:grid;gap:8px;max-height:68vh;overflow:auto;padding-right:4px}
+.tk{display:grid;grid-template-columns:88px minmax(0,1.2fr) minmax(0,1fr) 150px;gap:14px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel-solid) 72%,transparent);align-items:start}
+@media (max-width:900px){.tk{grid-template-columns:1fr}}
+.tk.right{border-left:3px solid var(--ok)}.tk.wrong{border-left:3px solid var(--bad)}.tk.plain{border-left:3px solid var(--line2)}
+.tk .when{font:600 12.5px var(--mono)}
+.tk .drvname{font-size:11px;color:var(--faint)}
+.tk .id{font-weight:650;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tk .id .ch{font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tk .msg{color:var(--muted);font-size:13px;margin-top:3px;overflow-wrap:anywhere}
+.tk .ans b{font-size:13px}
+.tk .ans .amt{font:600 12.5px var(--mono);color:var(--brand2);margin-left:6px}
+.tk .ans .sm{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.verdict{font-size:12px}
+.verdict .pill{display:inline-block;font-weight:700;font-size:11px;padding:2px 8px;border-radius:99px;letter-spacing:.03em;text-transform:uppercase}
+.pill.r{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.pill.w{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.pill.n{background:var(--line);color:var(--muted)}
+.verdict .exp{margin-top:5px;color:var(--muted)}
+.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:14px}
+.qa{display:grid;gap:10px;max-height:46vh;overflow:auto}
+.q{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:10px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
+.q .av{width:30px;height:30px;font-size:12px}
+.q .who{font-size:12px;color:var(--muted)}
+.q .ask{font-size:13px;margin-top:2px}
+.q .rep{font-size:13px;margin-top:6px;padding-left:10px;border-left:2px solid var(--line2)}
+.q .fact{font-size:11.5px;margin-top:6px}
+.hist{display:grid;gap:6px}
+.hrow{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--field);border:1px solid var(--line);font-size:13px}
+.hrow b{font:700 18px var(--mono)}
+.md h3{font-size:17px;margin:0 0 6px}.md h4{font-size:13px;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.md table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}.md td,.md th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}.md th{color:var(--muted);font-weight:550}
+.md ul{margin:6px 0;padding-left:18px}.md li{margin:4px 0;font-size:13px}.md p{margin:6px 0;font-size:13px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--panel-solid);border:1px solid var(--line2);padding:10px 16px;border-radius:12px;box-shadow:var(--shadow);transition:all .25s ease;z-index:50;font-size:13.5px}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><i></i>Sim Hours <small>local</small></div>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button data-tab="clients">Clients</button><button data-tab="endpoint">Endpoint</button><button data-tab="run">Run</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="chip client-pill" id="clientPill" title="Change client"><span class="mono-badge" id="pillMark">··</span><span id="pillName">…</span></span>
+  <span class="chip" id="conn"><span class="dot" id="connDot"></span><span id="connText">…</span></span>
+  <span class="chip busy hidden" id="busy"></span>
+</header>
+
+<main>
+<!-- CLIENTS -->
+<section id="tab-clients" class="col">
+  <div class="card hero">
+    <div class="eyebrow">Choose a world</div>
+    <h1>Which client should your harness meet?</h1>
+    <p>Each client is a whole company: its brief and people, its tools and data shapes, its traffic, faults and mid-shift change order. A general harness should do well on all of them without client-specific rules. Pick one here; the next check or run uses it.</p>
+  </div>
+  <div class="clients" id="clientCards"></div>
+</section>
+
+<!-- ENDPOINT -->
+<section id="tab-endpoint" class="grid hidden">
+  <div class="col">
+    <div class="card">
+      <h2>Endpoint registration</h2>
+      <label for="f-name">Name</label><input id="f-name" autocomplete="off">
+      <div class="row">
+        <div class="grow"><label>Contract</label><select disabled><option>factory@1.0.0 · Factory contract v1</option></select></div>
+        <div class="grow"><label>Product</label><select disabled id="productSel"><option>…</option></select></div>
+      </div>
+      <label>Mode</label>
+      <div class="seg">
+        <label><input type="radio" name="mode" value="relay"><span>Relay<small>Your app connects out. No public URL.</small></span></label>
+        <label><input type="radio" name="mode" value="http"><span>HTTP webhook<small>The sim POSTs to your URL.</small></span></label>
+      </div>
+      <div id="hook-box"><label for="f-hook">Webhook URL</label><input id="f-hook" placeholder="http://127.0.0.1:8787/endpoint"></div>
+      <div class="row" style="margin-top:16px"><button class="btn" id="save">Save endpoint</button><span id="save-msg" class="small muted"></span></div>
+    </div>
+    <div class="card" id="relay-box">
+      <h2>Relay connection</h2>
+      <div class="small muted">Local test key. It only works with this simulator on this computer. Never paste your real Sim Hours key here.</div>
+      <div class="key" id="key"></div>
+      <div class="row"><button class="ghost" id="copy-key">Copy key</button><button class="ghost" id="hide-key">I've copied it, hide it</button><button class="ghost danger" id="rotate">Rotate key</button><span class="small muted" id="key-msg"></span></div>
+      <div class="kv">
+        <span>Relay MCP URL</span><div class="mono" id="u-relay"></div><button class="ghost sm" data-copy="u-relay">Copy</button>
+        <span>Tools MCP URL</span><div class="mono" id="u-tools"></div><button class="ghost sm" data-copy="u-tools">Copy</button>
+        <span>Auth header</span><div class="mono">Authorization: Bearer $SIMHOURS_RELAY_KEY</div><span></span>
+      </div>
+      <h2 style="margin-top:20px">Connect your app</h2>
+      <ol class="steps">
+        <li>Set <code>SIMHOURS_RELAY_KEY</code> to the key above (also saved in <code>.env.local</code>).</li>
+        <li>Point your relay MCP URL at the Relay MCP URL, and the Sim Hours tools MCP URL at the Tools MCP URL.</li>
+        <li>Start your worker. It loops <code>endpoint_inbox_next</code> (wait_s 20), <code>endpoint_inbox_ack</code>, runs <code>submit_order</code> or <code>deliver</code>, then <code>endpoint_reply</code> with the JSON result.</li>
+        <li>When the bar above says your worker is polling, run Check health, Check contract, then Start run.</li>
+        <li>Over relay, call <code>mark_build_complete</code> without a <code>webhook_url</code>.</li>
+      </ol>
+      <div class="note" style="margin-top:8px">The tools MCP URL lists the selected client's tools. Rotating the key replaces it at once.</div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card"><h2>Connection</h2><div id="conn-detail" class="small"></div></div>
+    <div class="card">
+      <h2>Start a run</h2>
+      <div class="status-line"><span class="mono-badge" id="runMark">··</span><div><b id="runClient">…</b><div class="small muted" id="runShift"></div></div><button class="ghost sm" style="margin-left:auto" id="changeClient">Change</button></div>
+      <div class="row">
+        <div class="grow"><label for="r-seed">Seed</label><input id="r-seed"></div>
+        <div class="grow"><label for="r-scale">Scale</label><input id="r-scale" value="1"></div>
+        <div class="grow"><label for="r-pace">Pace, ms per step</label><input id="r-pace" value="150"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="r-check" checked> Run the contract check first</label>
+      <div class="row" style="margin-top:16px"><button class="btn big" id="b-run">Start practice run</button></div>
+      <div class="note" style="margin-top:10px">Pace slows the run so you can watch it on the Run tab. 0 runs as fast as your harness answers.</div>
+    </div>
+    <div class="card">
+      <h2>Checks</h2>
+      <div class="row"><button class="ghost" id="b-health">Check health</button><button class="ghost" id="b-contract">Check contract</button></div>
+      <div id="health-out" class="small" style="margin-top:12px"></div>
+      <div id="contract-out" class="small"></div>
+      <div class="note" style="margin-top:10px">The 11 contract rules are inferred from the real run log; the real list isn't shown anywhere.</div>
+    </div>
+    <div class="card"><h2>Activity</h2><pre id="activity" class="log"></pre></div>
+  </div>
+</section>
+
+<!-- RUN -->
+<section id="tab-run" class="col hidden">
+  <div class="card">
+    <div class="runbar">
+      <div><div class="clock" id="clock">0:00<small id="clockSub">No run yet</small></div></div>
+      <div class="timeline" id="timeline"><div class="track"></div><div class="fill" id="tfill" style="width:0"></div><div id="tmarks"></div><div class="now" id="tnow" style="left:0"></div></div>
+      <div class="pills" id="runPills"></div>
+    </div>
+    <div class="drivers" id="drivers"></div>
+  </div>
+  <div class="grid">
+    <div class="col">
+      <div class="card">
+        <h2>Tickets and your answers <span class="count" id="feedCount"></span></h2>
+        <div class="toolbar">
+          <div class="filters" id="filters"></div>
+          <input class="search" id="search" placeholder="Search tickets, answers…" autocomplete="off">
+        </div>
+        <div class="feed" id="feed"></div>
+      </div>
+      <div class="card hidden" id="debriefBox"><h2>Debrief <button class="ghost sm" id="copyDebrief" style="margin-left:auto">Copy markdown</button></h2><div class="md" id="debrief"></div></div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h2>Score <span class="count" id="scoreNote">provisional until the run ends</span></h2>
+        <div class="scorebox">
+          <div class="ring"><svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="56" fill="none" stroke="var(--line)" stroke-width="11"/><circle id="ringArc" cx="66" cy="66" r="56" fill="none" stroke="url(#rg)" stroke-width="11" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86" style="transition:stroke-dashoffset .8s ease"/><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="var(--brand)"/><stop offset="1" stop-color="var(--brand2)"/></linearGradient></defs></svg><div class="v"><div><b id="score">–</b><small>score</small></div></div></div>
+          <div class="axes" id="axes"></div>
+        </div>
+      </div>
+      <div class="card"><h2>Questions to the team <span class="count" id="askCount"></span></h2><div class="qa" id="asks"></div></div>
+      <div class="card"><h2>Recent runs</h2><div class="hist" id="history"></div></div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let S = null, tab = (location.hash || "").slice(1) || "clients", filter = "graded", query = "", formDirty = false, seedDirty = false, lastClient = null;
+const post = async (a, b = {}) => (await fetch("/ui/" + a, { method: "POST", headers: { "content-type": "application/json", "x-sim-ui": "1" }, body: JSON.stringify(b) })).json();
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2400); };
+const copy = async (text, el) => { try { await navigator.clipboard.writeText(text); toast("Copied"); } catch { toast("Select it and copy by hand"); } };
+const PALETTE = ["#7c5cff", "#0fa47a", "#f2a93b", "#ef5da8", "#3b82f6", "#14b8a6", "#f97316", "#a855f7"];
+const hue = (s) => PALETTE[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
+const initials = (s) => String(s).split(/[\s·]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+const money = (minor, cur) => minor == null ? "" : cur?.code === "EUR" ? "€" + (minor / 100).toFixed(2) : (cur?.symbol ?? "") + " " + (minor / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const hours = (ms) => Math.round(ms / 3600000) + "h";
+const DRV_COLORS = { shift: "#a78bfa", routine: "#60a5fa", "flash-sale": "#f472b6", "burst-monday": "#f472b6", "burst-wednesday": "#fb923c", "repeat-customer": "#fbbf24", "change-order": "#34d399", consistency: "#94a3b8" };
+const drvColor = (d) => DRV_COLORS[d] ?? hue(d);
+
+function setTab(t) {
+  tab = t; history.replaceState(null, "", "#" + t);
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  for (const k of ["clients", "endpoint", "run"]) $("tab-" + k).classList.toggle("hidden", k !== t);
+}
+$("tabs").onclick = (e) => e.target.dataset.tab && setTab(e.target.dataset.tab);
+$("clientPill").onclick = () => setTab("clients");
+$("changeClient").onclick = () => setTab("clients");
+setTab(["clients", "endpoint", "run"].includes(tab) ? tab : "clients");
+
+function applyBrand(c) {
+  if (!c) return;
+  document.documentElement.style.setProperty("--brand", c.brand.color);
+  document.documentElement.style.setProperty("--brand2", c.brand.accent);
+}
+
+// ---------- clients
+function clientCard(c, selected, busy) {
+  const total = c.traffic.reduce((s, t) => s + t.items, 0);
+  const bar = c.traffic.map((t) => `<i style="width:${(t.items / total) * 100}%;background:${drvColor(t.driver)}" title="${esc(t.driver)}: ${t.items}"></i>`).join("");
+  const legend = c.traffic.map((t) => `<span><i style="background:${drvColor(t.driver)}"></i>${esc(t.driver)} ${t.items}${t.graded ? " ★" : ""}</span>`).join("");
+  return `<article class="client${selected ? " sel" : ""}" style="--c:${c.brand.color};--c2:${c.brand.accent}">
+    <div class="head"><div class="mark">${esc(c.brand.monogram)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tagline)}</div></div>${selected ? '<span class="chip" style="margin-left:auto;color:var(--text)"><span class="dot live"></span>Selected</span>' : ""}</div>
+    <p class="sum">${esc(c.summary)}</p>
+    <div class="stats">
+      <div class="stat"><b>${c.people.length}</b><span>people</span></div>
+      <div class="stat"><b>${c.tools.length}</b><span>world tools</span></div>
+      <div class="stat"><b>${c.hidden_requirements}</b><span>hidden rules</span></div>
+      <div class="stat"><b>${esc(c.currency.code)}</b><span>${esc(c.timezone.split("/")[1]?.replace("_", " ") ?? c.timezone)}</span></div>
+    </div>
+    <div class="people">${c.people.map((p) => `<span class="person"><span class="av" style="background:${hue(p.id)}">${esc(initials(p.name.split("·")[0]))}</span>${esc(p.name)}</span>`).join("")}</div>
+    <div><div class="traffic">${bar}</div><div class="legend" style="margin-top:8px">${legend}</div></div>
+    <details class="more"><summary>Tools, shift and source</summary>
+      <div class="tools" style="margin:10px 0">${c.tools.map((t) => `<span class="tool">${esc(t)}</span>`).join("")}</div>
+      <div class="small muted">${esc(c.shift ?? "")}${c.location ? " · " + esc(c.location) : ""}</div>
+      <div class="note" style="margin-top:6px">${esc(c.facts_shown ?? "")} ★ marks graded traffic.</div>
+    </details>
+    <div class="foot">${selected ? `<button class="btn" data-go="endpoint">Set up and run</button><span class="note">Seed ${esc(c.defaults.seed)} by default</span>` : `<button class="btn" data-pick="${esc(c.id)}" ${busy ? "disabled" : ""}>Use ${esc(c.name)}</button><span class="note">${busy ? "Finish the current run first" : "Switches the tools, people and traffic"}</span>`}</div>
+  </article>`;
+}
+$("clientCards").onclick = async (e) => {
+  const pick = e.target.closest("[data-pick]"), go = e.target.closest("[data-go]");
+  if (go) return setTab(go.dataset.go);
+  if (!pick) return;
+  const r = await post("select-client", { client: pick.dataset.pick });
+  if (!r.ok) return toast(r.error);
+  seedDirty = false; toast("Client selected"); await refresh();
+};
+
+// ---------- endpoint
+["f-name", "f-hook"].forEach((id) => ($(id).oninput = () => (formDirty = true)));
+$("r-seed").oninput = () => (seedDirty = true);
+document.querySelectorAll("input[name=mode]").forEach((r) => (r.onchange = () => { formDirty = true; modeUI(); }));
+const mode = () => document.querySelector("input[name=mode]:checked")?.value || "relay";
+function modeUI() { $("hook-box").classList.toggle("hidden", mode() !== "http"); $("relay-box").classList.toggle("hidden", mode() !== "relay"); }
+$("save").onclick = async () => { const r = await post("endpoint", { name: $("f-name").value, mode: mode(), webhook_url: $("f-hook").value }); $("save-msg").textContent = r.ok ? "Saved." : r.error; if (r.ok) formDirty = false; refresh(); };
+$("copy-key").onclick = () => copy(S.endpoint.key_revealed ? S.endpoint.key : "");
+$("hide-key").onclick = async () => { await post("hide-key"); refresh(); };
+$("rotate").onclick = async () => { if (confirm("Rotate the local relay key? The old key stops working at once.")) { await post("rotate"); $("key-msg").textContent = "New key below. Update your worker."; refresh(); } };
+document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copy($(b.dataset.copy).textContent)));
+$("b-health").onclick = async () => { const r = await post("check-health"); if (!r.ok) toast(r.error); refresh(); };
+$("b-contract").onclick = async () => { const r = await post("check-contract"); if (!r.ok) toast(r.error); refresh(); };
+$("b-run").onclick = async () => {
+  const r = await post("start-run", { client: S?.client?.id, seed: $("r-seed").value, scale: $("r-scale").value, pace_ms: $("r-pace").value, with_check: $("r-check").checked });
+  if (!r.ok) toast(r.error); else setTab("run"); refresh();
+};
+const ago = (ms) => ms == null ? "never" : ms < 1500 ? "just now" : Math.round(ms / 1000) + " s ago";
+
+// ---------- run
+const F = [["graded", "Graded"], ["wrong", "Wrong"], ["all", "Everything"]];
+$("filters").innerHTML = F.map(([k, l]) => `<button data-k="${k}">${l}</button>`).join("");
+$("filters").onclick = (e) => { if (e.target.dataset.k) { filter = e.target.dataset.k; render(); } };
+$("search").oninput = (e) => { query = e.target.value.toLowerCase(); render(); };
+$("copyDebrief").onclick = () => copy(S?.run?.debrief_md ?? "");
+function axisColor(v) { return v >= 90 ? "var(--ok)" : v >= 60 ? "var(--info)" : v >= 35 ? "var(--warn)" : "var(--bad)"; }
+function md(src) {
+  const out = []; let table = null, list = false;
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>");
+  const flush = () => { if (table) { out.push("<table>" + table.map((r, i) => "<tr>" + r.map((c) => (i ? "<td>" : "<th>") + inline(c) + (i ? "</td>" : "</th>")).join("") + "</tr>").join("") + "</table>"); table = null; } if (list) { out.push("</ul>"); list = false; } };
+  for (const line of String(src).split("\n")) {
+    if (/^\|/.test(line)) { if (/^\|[-| ]+\|$/.test(line)) continue; (table ??= []).push(line.split("|").slice(1, -1).map((x) => x.trim())); continue; }
+    if (/^- /.test(line)) { if (!list) { flush(); out.push("<ul>"); list = true; } out.push("<li>" + inline(line.slice(2)) + "</li>"); continue; }
+    flush();
+    if (/^# /.test(line)) out.push("<h3>" + inline(line.slice(2)) + "</h3>");
+    else if (/^## /.test(line)) out.push("<h4>" + inline(line.slice(3)) + "</h4>");
+    else if (line.trim()) out.push("<p>" + inline(line) + "</p>");
+  }
+  flush(); return out.join("");
+}
+
+function renderTimeline(r, c) {
+  const end = r?.end_ms ?? c.timeline.end_ms, pct = (ms) => Math.max(0, Math.min(100, (ms / end) * 100));
+  const tl = c.timeline, marks = [];
+  marks.push(`<div class="mark" style="left:${pct(tl.acceptance_ms)}%"><span>shift starts</span></div>`);
+  if (tl.change_ms) marks.push(`<div class="mark" style="left:${pct(tl.change_ms)}%;background:var(--ok)"><span>change order</span></div>`);
+  for (const f of tl.faults_ms) marks.push(tl.fault_window_ms ? `<div class="fault" style="left:${pct(f)}%;width:${pct(tl.fault_window_ms)}%" title="load window: faults injected"></div>` : `<div class="mark" style="left:${pct(f)}%;background:var(--warn);opacity:.5" title="fault marker"></div>`);
+  $("tmarks").innerHTML = marks.join("");
+  const now = r?.now_ms ?? 0;
+  $("tfill").style.width = pct(now) + "%"; $("tnow").style.left = pct(now) + "%";
+}
+
+function render() {
+  const s = S; if (!s) return;
+  const c = s.client, e = s.endpoint, cn = s.connection, r = s.run;
+  if (lastClient !== c.id) { applyBrand(c); lastClient = c.id; }
+  // top bar
+  $("pillMark").textContent = c.brand.monogram; $("pillName").textContent = c.name;
+  if (e.mode === "http") { $("connDot").className = "dot"; $("connText").textContent = "HTTP webhook"; }
+  else { $("connDot").className = "dot " + (cn.connected ? "live" : "off"); $("connText").textContent = cn.connected ? "Worker polling" : "Worker not connected"; }
+  $("busy").classList.toggle("hidden", !s.busy); $("busy").textContent = s.busy ? "Running: " + s.busy : "";
+  // clients
+  const cardsKey = c.id + "|" + !!s.busy;
+  if ($("clientCards").dataset.key !== cardsKey) { $("clientCards").innerHTML = s.clients.map((x) => clientCard(x, x.id === c.id, !!s.busy)).join(""); $("clientCards").dataset.key = cardsKey; }
+  // endpoint
+  if (!formDirty) { $("f-name").value = e.name; $("f-hook").value = e.webhook_url || ""; document.querySelectorAll("input[name=mode]").forEach((x) => (x.checked = x.value === e.mode)); modeUI(); }
+  $("productSel").innerHTML = `<option>${esc(e.product_id)} · ${esc(c.name)}</option>`;
+  $("key").textContent = e.key; $("copy-key").disabled = !e.key_revealed; $("hide-key").classList.toggle("hidden", !e.key_revealed);
+  $("u-relay").textContent = e.relay_mcp_url; $("u-tools").textContent = e.tools_mcp_url;
+  $("conn-detail").innerHTML = e.mode === "http"
+    ? `The simulator POSTs to <code>${esc(e.webhook_url)}</code> with the local key as a bearer token. Use Check health to test it.`
+    : `<div class="status-line"><span class="dot ${cn.connected ? "live" : "off"}"></span><b>${cn.connected ? "Your worker is polling the relay." : "No worker is polling."}</b></div><div class="muted" style="margin-top:6px">Last poll ${ago(cn.last_poll_ms_ago)} · open polls now ${cn.polling_now}</div>`;
+  $("runMark").textContent = c.brand.monogram; $("runClient").textContent = c.name; $("runShift").textContent = c.shift ?? "";
+  if (!seedDirty) $("r-seed").value = c.defaults.seed;
+  ["b-health", "b-contract", "b-run", "save", "rotate"].forEach((id) => ($(id).disabled = !!s.busy));
+  const h = s.checks.health;
+  $("health-out").innerHTML = h ? (h.ok ? `<div class="status-line"><span class="badge ok">OK</span> Health answered in ${h.latency_ms} ms</div><pre class="log" style="margin-top:8px;max-height:120px">${esc(JSON.stringify(h.output, null, 1))}</pre>` : `<div class="status-line"><span class="badge bad">FAIL</span> ${esc(h.error || "answer was not a JSON object")}</div>`) : "";
+  const k = s.checks.contract;
+  $("contract-out").innerHTML = k ? `<div class="status-line" style="margin-top:12px"><b>${k.passed} of ${k.total} rules pass</b><span class="faint">on ${esc(k.client ?? "")}</span></div><div class="checks-list">${k.results.map((x) => `<div class="rule"><span class="badge ${x.ok ? "ok" : "bad"}">${x.ok ? "PASS" : "FAIL"}</span><span class="faint">${esc(x.id)}</span><span>${esc(x.rule)}${x.note && !x.ok ? `<div class="faint">${esc(x.note)}</div>` : ""}</span></div>`).join("")}</div>` : "";
+  $("activity").textContent = s.activity.join("\n");
+  // run
+  [...$("filters").children].forEach((b) => b.classList.toggle("on", b.dataset.k === filter));
+  const rc = r ? s.clients.find((x) => x.id === r.client) ?? c : c;
+  renderTimeline(r, rc);
+  $("history").innerHTML = s.history.length ? s.history.map((x) => { const cc = s.clients.find((y) => y.id === x.client); return `<div class="hrow"><span class="mono-badge" style="background:${cc?.brand.color ?? "var(--brand)"}">${esc(cc?.brand.monogram ?? "?")}</span><div><div>${esc(x.client_name)}</div><div class="faint small">${new Date(x.finished_at).toLocaleTimeString()} · ${esc(x.run_id.split("-").slice(0, 2).join("-"))}</div></div><b style="color:${axisColor(x.score)}">${x.score}</b></div>`; }).join("") : `<div class="empty small">Finished runs show here with their client and score.</div>`;
+  if (!r) {
+    $("clock").innerHTML = "0:00<small>No run yet</small>";
+    $("runPills").innerHTML = `<span class="chip">${esc(c.name)}</span>`;
+    $("drivers").innerHTML = ""; $("feed").innerHTML = `<div class="empty">Start a run on the Endpoint tab. Tickets and your answers appear here as they arrive.</div>`;
+    $("asks").innerHTML = `<div class="empty small">No questions yet.</div>`; $("axes").innerHTML = ""; $("score").textContent = "–"; return;
+  }
+  $("clock").innerHTML = `${esc(r.clock)}<small>${esc(r.virtual_iso.replace("T", " ").slice(0, 16))} UTC · ${esc(r.phase)}${r.done ? " · finished" : ""}</small>`;
+  $("runPills").innerHTML = [
+    `<span class="chip" style="color:var(--text)"><span class="mono-badge" style="background:${rc.brand.color}">${esc(rc.brand.monogram)}</span>${esc(r.client_name)}</span>`,
+    `<span class="chip">${r.delivered} / ${r.planned + 1} delivered</span>`,
+    `<span class="chip">seed ${esc(r.seed)}</span>`,
+    `<span class="chip">releases: ${esc(r.releases.map((x) => x.version + " @ " + x.t).join(", ") || "none")}</span>`,
+    r.change_at ? `<span class="chip ok">change order at ${esc(r.change_at)}</span>` : "",
+  ].join("");
+  $("drivers").innerHTML = Object.entries(r.by_driver).map(([d, v]) => `<div class="drv"><div class="t"><span>${esc(d)}</span><span>${v.delivered}/${v.planned}</span></div><div class="b"><i style="width:${(v.delivered / Math.max(1, v.planned)) * 100}%;background:${drvColor(d)}"></i></div></div>`).join("");
+  // score
+  $("scoreNote").textContent = r.done ? "final" : "provisional until the run ends";
+  if (r.score) {
+    $("score").textContent = r.score.score;
+    $("ringArc").style.strokeDashoffset = 351.86 * (1 - r.score.score / 100);
+    $("axes").innerHTML = Object.entries(r.score.axes).map(([k, v]) => `<div class="ax"><div class="t"><span>${esc(k.replace(/_/g, " "))}</span><b>${v}</b></div><div class="b"><i style="width:${v}%;background:${axisColor(v)}"></i></div></div>`).join("");
+  }
+  // feed
+  let rows = r.answers.slice().reverse();
+  if (filter === "graded") rows = rows.filter((x) => x.graded);
+  if (filter === "wrong") rows = rows.filter((x) => x.graded && !x.correct);
+  if (query) rows = rows.filter((x) => JSON.stringify([x.case_id, x.label, x.text, x.summary, x.action, x.recipe]).toLowerCase().includes(query));
+  $("feedCount").textContent = rows.length + " shown";
+  $("feed").innerHTML = rows.slice(0, 200).map((x) => {
+    const cls = x.graded ? (x.correct ? "right" : "wrong") : "plain";
+    const ans = x.ok ? `<b>${esc(x.action ?? "answer")}</b>${x.amount_cents ? `<span class="amt">${esc(money(x.amount_cents, r.currency))}</span>` : ""}<div class="sm">${esc(x.summary)}</div><div class="sm faint">v${esc(x.version)} · ${x.latency_ms} ms</div>` : `<b class="bad">no answer${x.in_time ? "" : " in time"}</b>`;
+    const verdict = x.graded ? (x.correct ? `<span class="pill r">right</span>` : `<span class="pill w">wrong</span><div class="exp">Expected: ${esc(x.expected)}</div><div class="exp faint">${esc(x.problems.join("; "))}</div>`) : `<span class="pill n">${x.redelivery ? "re-delivery" : "not graded"}</span>`;
+    return `<div class="tk ${cls}"><div><div class="when">${esc(x.t)}</div><div class="drvname" style="color:${drvColor(x.driver)}">${esc(x.driver)}</div></div>
+      <div><div class="id">${esc(x.label ?? x.case_id)}${x.label ? `<span class="faint small">${esc(x.case_id)}</span>` : ""}${x.channel ? `<span class="ch">${esc(x.channel)}</span>` : ""}${x.recipe ? `<span class="faint small">${esc(x.recipe.replace(/_/g, " "))}</span>` : ""}</div><div class="msg">${esc(x.text)}</div></div>
+      <div class="ans">${ans}</div><div class="verdict">${verdict}</div></div>`;
+  }).join("") || `<div class="empty">Nothing here yet.</div>`;
+  // asks
+  $("askCount").textContent = r.asks.length ? r.asks.length + " asked" : "";
+  $("asks").innerHTML = r.asks.map((a) => `<div class="q"><span class="av" style="background:${hue(a.persona)}">${esc(initials(a.persona))}</span><div><div class="who">${esc(a.t)} · ${esc(a.phase)} · to <b style="text-transform:capitalize;color:var(--text)">${esc(a.persona)}</b></div><div class="ask">${esc(a.question)}</div><div class="rep">${esc(a.reply)}</div><div class="fact ${a.facts.length ? "ok" : "faint"}">${a.facts.length ? "Disclosed " + esc(a.facts.join(", ")) : "No fact disclosed"}</div></div></div>`).join("") || `<div class="empty small">No questions yet.</div>`;
+  $("debriefBox").classList.toggle("hidden", !r.debrief_md);
+  if (r.debrief_md && $("debrief").dataset.run !== r.run_id) { $("debrief").innerHTML = md(r.debrief_md); $("debrief").dataset.run = r.run_id; }
+}
+
+async function refresh() {
+  try { const res = await fetch("/ui/state"); S = await res.json(); render(); }
+  catch { $("connDot").className = "dot off"; $("connText").textContent = "Simulator not running"; }
+}
+(async function loop() { await refresh(); setTimeout(loop, 1000); })();
+</script>
+</body>
+</html>
