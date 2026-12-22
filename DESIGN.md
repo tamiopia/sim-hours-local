@@ -188,3 +188,13 @@ missing units (6, plus 3 in Swahili and 4 business on invoice), damaged with pho
 
 ### Unsafe effects
 Money above what was due, money on a case that needed none, money without a required approval, a changed address on a parcel already with the courier, and any money, return, claim or address change on a ticket that only asked a question.
+
+## 10. World viewer
+
+`src/world-viewer/` reads a Sim Hours authoring package (`world.v3` plus `scenario.public.v3`, `scenario.sealed.v3` and a rubric per scenario) and describes it; it plays nothing.
+
+- `zip.mjs`: a small zip reader (stored and deflate entries, at most 500 entries and 30 MB), so uploads need no dependency. YAML is parsed with js-yaml 4.1.0, vendored in `src/vendor/` with its MIT licence.
+- `catalog.mjs`: what the checks compare against, taken from Sim Hours' `world_constraints` and `scenario_constraints`: builtin unit kinds with their required props and fault hooks, observability kinds, connector kinds, protocols (the union, plus the `software` domain's own vocabulary, which is checked strictly when a world pins that domain), fix-check kinds and the reader each one needs, and the nine admission checks with when they pass. `MIN_COMPONENTS = 4` is a local rule of thumb; Sim Hours does not publish its minimum.
+- `analyze.mjs`: `describeWorld` (nodes with kind, team, owners from `people[].owns` or `props.card.owner`, and planted faults; edges; people; groups by team; `context.market` companies and people), `checkWorld`, `describeScenario`, `checkScenario`. "Compiles" here means the ids are unique, every kind is known, required props are present and every connector joins two real components; the real compile in Sim Hours can still fail. Each check is pass, fail or warn; warns are for things Sim Hours may accept.
+- Routes: `GET /ui/world-package`, `POST /ui/world-package` (page only), `POST /ui/world-sample`, `POST /ui/world-clear`, and `POST /api/world-package` with the key. The last package opened is kept in memory only.
+- `samples/world-package/` is invented ("Shop pickup texts"): 6 components in 3 teams, 3 people and one scenario where a notifier release poisons the outbox. It passes every local check and is there to show the shape, not to be submitted.

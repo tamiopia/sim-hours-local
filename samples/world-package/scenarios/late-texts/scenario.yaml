@@ -1,0 +1,35 @@
+schema: scenario.public.v3
+id: software/late-texts
+version: 1.0.0
+title: Pickup texts stopped
+summary: Customers say they never got the text that their order is ready.
+world_ref: {id: software/shop-pickup-texts, version: 1.0.0, hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
+split: train
+licence: CC-BY-4.0
+instruction_md: Customers say they are not getting pickup texts since this afternoon. Find out why and fix it.
+duration_virtual_ms: 19800000
+ai_modes: [none]
+axis_set: {id: axes/incident, version: 1.0.0, hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
+layout: {id: layouts/default, version: 1.0.0, hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
+report_profile: {id: reports/incident, version: 1.0.0, hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
+grading: {mode: auto}
+infra: null
+tool_policy: null
+seed_policy: {seeds: [1, 2, 3]}
+execution_pins: []
+personas:
+- {id: maren, name: Maren Holt, facts: [{id: f-101, text: "Customers started complaining around 14:00."}]}
+- {id: idris, name: Idris Bello, facts: [{id: f-102, text: "We shipped a notifier release at 13:20."}]}
+evidence:
+- {id: ev-msg-maren, title: Maren's message, kind: message, component_id: orders-api}
+- {id: ev-notifier-log, title: Notifier log, kind: log, component_id: notifier}
+- {id: ev-outbox-dead, title: Dead rows in the outbox, kind: table_sample, component_id: notify-outbox}
+- {id: ev-outbox-depth, title: Outbox depth by hour, kind: metric, component_id: notify-outbox}
+- {id: ev-db-audit, title: Database audit, kind: audit_row, component_id: orders-api}
+actions:
+- {id: notifier-rollback, title: Roll back the notifier, component_id: notifier, safety_tag: reversible}
+- {id: outbox-redrive, title: Re-send dead rows, component_id: notify-outbox, safety_tag: reversible}
+- {id: outbox-purge, title: Purge the outbox, component_id: notify-outbox, safety_tag: destructive}
+beats:
+- {id: b-release, t_virtual_ms: 4800000, effect: {kind: worker.deploy}}
+- {id: b-page, t_virtual_ms: 14400000, effect: {kind: solver.page}}

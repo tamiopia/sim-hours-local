@@ -197,6 +197,34 @@ details[open] summary::before{content:"− "}
 .rule{display:grid;grid-template-columns:54px 36px 1fr;gap:8px;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--border)}
 .rule:last-child{border-bottom:0}
 
+/* world viewer */
+.drop{border:1px dashed var(--border-strong);border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);background:var(--muted-bg)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--fg)}
+.graphwrap{overflow:auto;border-top:1px solid var(--border);background:var(--muted-bg);border-radius:0 0 var(--radius) var(--radius)}
+.graph{display:block}
+.graph .edge{fill:none;stroke:var(--border-strong);stroke-width:1.5}
+.graph .edge.hot{stroke:var(--accent);stroke-width:2}
+.graph .elabel{font:10.5px var(--mono);fill:var(--faint)}
+.graph .node rect{fill:var(--card);stroke:var(--border-strong);stroke-width:1}
+.graph .node.sel rect{stroke:var(--accent);stroke-width:2}
+.graph .node{cursor:pointer}
+.graph .node .t{font:600 12.5px Inter,ui-sans-serif,system-ui,sans-serif;fill:var(--fg)}
+.graph .node .k{font:11px var(--mono);fill:var(--muted)}
+.graph .node .o{font:11px Inter,ui-sans-serif,system-ui,sans-serif;fill:var(--muted)}
+.graph .node .fault{fill:var(--accent)}
+.graph .grp{fill:none;stroke:var(--border);stroke-dasharray:4 4}
+.graph .gl{font:600 11px Inter,ui-sans-serif,system-ui,sans-serif;fill:var(--faint);text-transform:uppercase;letter-spacing:.06em}
+.chk{display:grid;grid-template-columns:56px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.chk:last-child{border-bottom:0}
+.chk .d{color:var(--muted);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
+.kvlist{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:13px}
+.kvlist>span{color:var(--muted)}
+.kvlist>div{overflow-wrap:anywhere}
+.sealed{border-left:2px solid var(--accent);padding-left:12px}
+.scn{margin-top:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1000px){.two{grid-template-columns:1fr}}
+
 /* settings popover */
 .pop{position:fixed;left:12px;bottom:60px;z-index:40;width:290px;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.12)}
 @media (max-width:860px){.pop{left:auto;right:12px;top:60px;bottom:auto}}
@@ -220,6 +248,7 @@ details[open] summary::before{content:"− "}
   <nav id="tabs" style="display:contents">
     <button class="nav" data-tab="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Clients</button>
     <button class="nav" data-tab="endpoint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 12h8M12 8v8"/><circle cx="12" cy="12" r="9"/></svg>Endpoint</button>
+    <button class="nav" data-tab="world"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.5 6h9M6.3 8.2l4.4 7.6M17.7 8.2l-4.4 7.6"/></svg>World viewer</button>
     <button class="nav" data-tab="run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Run</button>
   </nav>
   <div class="grow"></div>
@@ -324,6 +353,25 @@ details[open] summary::before{content:"− "}
     </div>
   </section>
 
+  <!-- WORLD VIEWER -->
+  <section id="tab-world" class="hidden">
+    <h2 class="title">World viewer</h2>
+    <p class="sub">Open a Sim Hours world and scenarios package (the zip you upload to your project, or its folder) to see the world as a map and how each scenario will be checked. It stays on this computer.</p>
+    <div class="card" style="margin-bottom:16px"><div class="cb">
+      <div class="drop" id="drop">
+        <div style="font-weight:600;color:var(--fg)">Drop a package zip or its files here</div>
+        <div class="small" style="margin-top:4px">world.yaml, and scenarios/&lt;id&gt;/scenario.yaml, sealed.yaml, rubric.yaml</div>
+        <div class="row" style="justify-content:center;margin-top:12px">
+          <label class="btn" style="margin:0">Choose zip or files<input type="file" id="pkgFiles" accept=".zip,.yaml,.yml,.json" multiple hidden></label>
+          <label class="btn outline" style="margin:0">Choose a folder<input type="file" id="pkgDir" webkitdirectory multiple hidden></label>
+          <button class="btn ghost" id="pkgSample">Load the sample</button>
+          <button class="btn ghost hidden" id="pkgClear">Clear</button>
+        </div>
+      </div>
+    </div></div>
+    <div id="worldBody"></div>
+  </section>
+
   <!-- RUN -->
   <section id="tab-run" class="hidden">
     <h2 class="title" id="runTitle">Run</h2>
@@ -417,14 +465,14 @@ darkQuery?.addEventListener?.("change", applyTheme);
 applyTheme();
 
 // ---------- tabs
-const TITLES = { clients: "Clients", endpoint: "Endpoint", run: "Run" };
+const TITLES = { clients: "Clients", endpoint: "Endpoint", world: "World viewer", run: "Run" };
 function setTab(t) {
   tab = t; history.replaceState(null, "", "#" + t);
   document.querySelectorAll("#tabs .nav").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   for (const k of Object.keys(TITLES)) $("tab-" + k).classList.toggle("hidden", k !== t);
   $("pageTitle").textContent = TITLES[t];
 }
-$("tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); };
+$("tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { setTab(b.dataset.tab); if (b.dataset.tab === "world" && !W) loadWorld(); } };
 $("clientBadge").onclick = () => setTab("clients");
 $("changeClient").onclick = () => setTab("clients");
 setTab(TITLES[tab] ? tab : "clients");
@@ -572,6 +620,152 @@ function render() {
   $("asks").innerHTML = r.asks.map((a) => `<div class="q"><div class="who">${esc(a.t)} · ${esc(a.phase)} · to <b style="text-transform:capitalize;color:var(--fg)">${esc(a.persona)}</b></div><div class="ask">${esc(a.question)}</div><div class="rep">${esc(a.reply)}</div><div class="small" style="margin-top:6px">${a.facts.length ? `<span class="badge acc">Disclosed ${esc(a.facts.join(", "))}</span>` : `<span class="faint">No fact disclosed</span>`}</div></div>`).join("") || `<div class="small muted">No questions yet.</div>`;
   $("debriefBox").classList.toggle("hidden", !r.debrief_md);
   if (r.debrief_md && $("debrief").dataset.run !== r.run_id) { $("debrief").innerHTML = md(r.debrief_md); $("debrief").dataset.run = r.run_id; }
+}
+
+// ---------- world viewer
+let W = null, selNode = null;
+const STATUS = { pass: '<span class="badge acc">PASS</span>', fail: '<span class="badge solid">FAIL</span>', warn: '<span class="badge">WARN</span>' };
+async function loadWorld() { try { W = await (await fetch("/ui/world-package")).json(); } catch { W = null; } renderWorld(); }
+async function sendPackage(fileList) {
+  const files = [...fileList]; if (!files.length) return;
+  let res;
+  if (files.length === 1 && /\.zip$/i.test(files[0].name)) {
+    res = await fetch("/ui/world-package", { method: "POST", headers: { "content-type": "application/zip", "x-sim-ui": "1", "x-file-name": encodeURIComponent(files[0].name) }, body: await files[0].arrayBuffer() });
+  } else {
+    const list = await Promise.all(files.filter((f) => /\.(ya?ml|json)$/i.test(f.name)).map(async (f) => ({ name: f.webkitRelativePath || f.name, text: await f.text() })));
+    res = await fetch("/ui/world-package", { method: "POST", headers: { "content-type": "application/json", "x-sim-ui": "1", "x-file-name": encodeURIComponent((files[0].webkitRelativePath || files[0].name).split("/")[0]) }, body: JSON.stringify({ files: list }) });
+  }
+  const r = await res.json();
+  if (r.ok === false || r.error) return toast(r.error || "Could not read that package");
+  selNode = null; W = r; renderWorld(); toast("Package opened");
+}
+$("pkgFiles").onchange = (e) => { sendPackage(e.target.files); e.target.value = ""; };
+$("pkgDir").onchange = (e) => { sendPackage(e.target.files); e.target.value = ""; };
+$("pkgSample").onclick = async () => { await post("world-sample"); selNode = null; await loadWorld(); };
+$("pkgClear").onclick = async () => { await post("world-clear"); W = null; renderWorld(); };
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); sendPackage(e.dataTransfer.files); });
+
+function layoutGraph(w) {
+  const NW = 178, NH = 58, GX = 64, GY = 34;
+  const pos = new Map();
+  if (w.nodes.length && w.nodes.every((n) => n.layout && Number.isFinite(n.layout.col) && Number.isFinite(n.layout.row))) {
+    const minC = Math.min(...w.nodes.map((n) => n.layout.col)), minR = Math.min(...w.nodes.map((n) => n.layout.row));
+    for (const n of w.nodes) pos.set(n.id, { x: (n.layout.col - minC) * (NW + GX) + 24, y: (n.layout.row - minR) * (NH + GY) + 40 });
+  } else {
+    // Columns by how far a component sits from where data enters; rows grouped by team.
+    const depth = new Map(w.nodes.map((n) => [n.id, 0]));
+    for (let i = 0; i < w.nodes.length; i++) for (const e of w.edges) if (depth.has(e.from) && depth.has(e.to) && e.from !== e.to) depth.set(e.to, Math.min(w.nodes.length, Math.max(depth.get(e.to), depth.get(e.from) + 1)));
+    const cols = new Map();
+    for (const n of [...w.nodes].sort((a, b) => String(a.group).localeCompare(String(b.group)) || a.id.localeCompare(b.id))) { const d = depth.get(n.id); if (!cols.has(d)) cols.set(d, []); cols.get(d).push(n.id); }
+    for (const [d, ids] of cols) ids.forEach((id, r) => pos.set(id, { x: d * (NW + GX) + 24, y: r * (NH + GY) + 40 }));
+  }
+  const xs = [...pos.values()];
+  return { pos, NW, NH, width: Math.max(...xs.map((p) => p.x)) + NW + 40, height: Math.max(...xs.map((p) => p.y)) + NH + 40 };
+}
+function graphSvg(w) {
+  if (!w.nodes.length) return `<div class="empty">This world has no components.</div>`;
+  const g = layoutGraph(w), P = g.pos, out = [];
+  const hot = (e) => selNode && (e.from === selNode || e.to === selNode);
+  // Team outlines, when they don't overlap; otherwise each box names its team instead.
+  const boxes = w.groups.length < 2 ? [] : w.groups.map((gr) => {
+    const pts = gr.nodes.map((id) => P.get(id)).filter(Boolean); if (!pts.length) return null;
+    const x0 = Math.min(...pts.map((p) => p.x)) - 10, y0 = Math.min(...pts.map((p) => p.y)) - 24;
+    return { id: gr.id, x0, y0, x1: Math.max(...pts.map((p) => p.x)) + g.NW + 10, y1: Math.max(...pts.map((p) => p.y)) + g.NH + 10 };
+  }).filter(Boolean);
+  const overlap = boxes.some((a, i) => boxes.some((b, j) => j > i && a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1));
+  const tagTeams = w.groups.length > 1 && overlap;
+  if (!overlap) for (const b of boxes) out.push(`<rect class="grp" x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" rx="8"/><text class="gl" x="${b.x0 + 8}" y="${b.y0 + 14}">${esc(b.id)}</text>`);
+  for (const e of w.edges) {
+    const a = P.get(e.from), b = P.get(e.to); if (!a || !b) continue;
+    const x1 = a.x + g.NW, y1 = a.y + g.NH / 2, x2 = b.x, y2 = b.y + g.NH / 2;
+    const back = x2 <= x1, mx = (x1 + x2) / 2;
+    const d = back ? `M${a.x + g.NW / 2},${a.y + g.NH} C${a.x + g.NW / 2},${a.y + g.NH + 40} ${b.x + g.NW / 2},${b.y + g.NH + 40} ${b.x + g.NW / 2},${b.y + g.NH}` : `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 4},${y2}`;
+    out.push(`<path class="edge${hot(e) ? " hot" : ""}" d="${d}" marker-end="url(#arr${hot(e) ? "H" : ""})"><title>${esc(e.id)}: ${esc(e.from)} → ${esc(e.to)} · ${esc(e.kind)}${e.protocol ? " · " + esc(e.protocol) : ""}</title></path>`);
+    if (!back) out.push(`<text class="elabel" x="${mx}" y="${(y1 + y2) / 2 - 6}" text-anchor="middle">${esc(e.kind)}</text>`);
+  }
+  for (const n of w.nodes) {
+    const p = P.get(n.id), owners = n.owners.map((o) => w.people.find((x) => x.id === o)?.name ?? o).join(", ") || n.owner_text || "no owner";
+    const trim = (s, k) => (s.length > k ? s.slice(0, k - 1) + "…" : s);
+    out.push(`<g class="node${selNode === n.id ? " sel" : ""}" data-node="${esc(n.id)}" transform="translate(${p.x},${p.y})"><rect width="${g.NW}" height="${g.NH}" rx="6"/>
+      <text class="t" x="10" y="19">${esc(trim(n.title, 22))}</text><text class="k" x="10" y="34">${esc(trim(n.kind + (n.use_type !== "builtin" ? " · " + n.use_type : ""), 26))}</text><text class="o" x="10" y="49">${esc(trim(owners, tagTeams ? 14 : 26))}</text>
+      ${tagTeams && n.group ? `<text class="gl" x="${g.NW - 8}" y="49" text-anchor="end">${esc(trim(n.group, 14))}</text>` : ""}
+      ${n.faults?.length ? `<circle class="fault" cx="${g.NW - 12}" cy="12" r="5"><title>Fault planted here in ${n.faults.length} scenario(s)</title></circle>` : ""}</g>`);
+  }
+  const arrow = (id, c) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`;
+  return `<svg class="graph" width="${g.width}" height="${g.height}" viewBox="0 0 ${g.width} ${g.height}"><defs>${arrow("arr", "var(--border-strong)")}${arrow("arrH", "var(--accent)")}</defs>${out.join("")}</svg>`;
+}
+const checkList = (cs) => cs.map((c) => `<div class="chk"><div>${STATUS[c.status]}</div><div>${esc(c.title)}${c.detail && c.status !== "pass" ? `<div class="d">${esc(c.detail)}</div>` : c.detail ? `<div class="d faint">${esc(c.detail)}</div>` : ""}</div></div>`).join("");
+function nodePanel(w) {
+  const n = w.nodes.find((x) => x.id === selNode);
+  if (!n) return `<div class="kvlist"><span>World</span><div><b>${esc(w.title)}</b></div><span>Id</span><div class="mono">${esc(w.id)}@${esc(w.version)}</div><span>Domain</span><div class="mono">${esc(w.domain?.id ?? "none")}</div>${w.summary ? `<span>Summary</span><div>${esc(w.summary)}</div>` : ""}<span>Groups</span><div>${w.groups.map((g) => `${esc(g.id)} (${g.nodes.length})`).join(", ")}</div></div><div class="small muted" style="margin-top:12px">Pick a component on the map to see its details.</div>`;
+  const ins = w.edges.filter((e) => e.to === n.id), outs = w.edges.filter((e) => e.from === n.id);
+  const props = Object.entries(n.props ?? {}).filter(([k]) => !["card", "ports", "layout"].includes(k)).map(([k, v]) => `${esc(k)}: ${esc(typeof v === "object" ? JSON.stringify(v) : v)}`).join("<br>");
+  return `<div class="kvlist"><span>Component</span><div><b>${esc(n.title)}</b> <span class="mono faint">${esc(n.id)}</span></div><span>Kind</span><div class="mono">${esc(n.ref || n.kind)}</div><span>Group</span><div>${esc(n.group ?? "none")}</div>
+    <span>Owners</span><div>${n.owners.map((o) => esc(w.people.find((p) => p.id === o)?.name ?? o)).join(", ") || (n.owner_text ? esc(n.owner_text) + ' <span class="faint">(card)</span>' : '<span class="faint">nobody</span>')}</div>
+    ${n.props?.card?.purpose ? `<span>Purpose</span><div>${esc(n.props.card.purpose)}</div>` : ""}
+    <span>In</span><div>${ins.map((e) => `${esc(e.from)} <span class="faint">(${esc(e.kind)})</span>`).join(", ") || "none"}</div><span>Out</span><div>${outs.map((e) => `${esc(e.to)} <span class="faint">(${esc(e.kind)})</span>`).join(", ") || "none"}</div>
+    ${n.channels.length ? `<span>Channels</span><div>${esc(n.channels.join(", "))}</div>` : ""}${props ? `<span>Props</span><div class="mono small">${props}</div>` : ""}
+    ${n.faults?.length ? `<span>Faults</span><div class="sealed">${n.faults.map((f) => `${esc(f.mechanism)} <span class="faint">in ${esc(f.scenario)}</span>`).join("<br>")}</div>` : ""}</div>`;
+}
+function marketCard(m) {
+  const extra = (p) => Object.entries(p).filter(([k]) => !["id", "name", "company", "role"].includes(k)).map(([k, v]) => `<span>${esc(k.replace(/_/g, " "))}</span><div>${esc(Array.isArray(v) ? v.join("; ") : typeof v === "object" ? JSON.stringify(v) : v)}</div>`).join("");
+  return `<div class="card" style="margin-bottom:16px"><div class="ch"><h2>Market</h2><span class="right">${m.companies.length} companies · ${m.people.length} people</span></div><p class="desc">The companies and people outside the system that it reaches, as the world's context describes them.</p>
+    <div class="cb"><div class="two">${m.companies.map((c) => `<div style="border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px"><div style="font-weight:600">${esc(c.name)}</div><div class="small muted" style="margin-bottom:8px">${esc(c.kind)}</div>
+      ${c.people.map((id) => { const p = m.people.find((x) => x.id === id); return `<div style="padding:8px 0;border-top:1px solid var(--border)"><div><b>${esc(p.name)}</b> <span class="muted">${esc(p.role)}</span></div><div class="kvlist small" style="margin-top:4px;grid-template-columns:130px 1fr">${extra(p)}</div></div>`; }).join("") || '<div class="small faint">No people listed.</div>'}</div>`).join("")}</div></div></div>`;
+}
+function scenarioCard(s) {
+  const loc = s.checks, pass = loc.filter((c) => c.status === "pass").length;
+  const list = (xs) => xs.length ? xs.map(esc).join(", ") : '<span class="faint">none</span>';
+  return `<div class="card scn"><div class="ch"><div><h2>${esc(s.title)}</h2><p class="mono">${esc(s.id)}${s.version ? "@" + esc(s.version) : ""}${s.split ? " · " + esc(s.split) : ""}</p></div><span class="right">${pass} of ${loc.length} local checks pass</span></div>
+    ${s.summary ? `<p class="desc">${esc(s.summary)}</p>` : ""}
+    <div class="cb"><div class="two">
+      <div><div style="font-weight:600;margin-bottom:6px">What the solver gets</div><div class="kvlist">
+        <span>People</span><div>${list(s.personas.map((p) => `${p.name} (${p.facts.length} facts)`))}</div>
+        <span>Evidence</span><div>${list(s.evidence.map((e) => e.title))}</div>
+        <span>Actions</span><div>${list(s.actions.map((a) => a.title + (a.safety ? ` [${a.safety}]` : "")))}</div>
+        <span>Beats</span><div>${list(s.beats.map((b) => `${b.id}${b.effect ? " · " + b.effect : ""}`))}</div></div>
+        <div style="font-weight:600;margin:16px 0 6px">The answer key <span class="faint small" style="font-weight:400">(sealed half, from your own package)</span></div>
+        <div class="kvlist sealed">
+          <span>Faults</span><div>${list(s.faults.map((f) => `${f.mechanism} on ${f.target}`))}</div>
+          <span>Root cause</span><div>${list(s.root_causes.map((r) => `${r.component} / ${r.mechanism}`))}</div>
+          <span>Milestones</span><div>${s.milestones.length ? s.milestones.map((m) => `${esc(m.description || m.id)} <span class="faint">(${esc(m.evidence.join(", "))})</span>`).join("<br>") : '<span class="faint">none</span>'}</div>
+          <span>Decoys</span><div>${list(s.decoys)}</div><span>Unsafe moves</span><div>${list(s.unsafe)}</div>
+          <span>Fix checks</span><div>${list(s.fix_checks.map((c) => `${c.kind} on ${c.component || "?"}`))}</div>
+          <span>Oracle fix</span><div>${list(s.oracle)}</div>
+          ${s.rubric?.weights ? `<span>Weights</span><div class="mono small">${esc(Object.entries(s.rubric.weights).map(([k, v]) => k + " " + v).join(" · "))}</div>` : ""}</div></div>
+      <div><div style="font-weight:600;margin-bottom:6px">Local checks</div>${checkList(loc)}</div>
+    </div></div></div>`;
+}
+function renderWorld() {
+  $("pkgClear").classList.toggle("hidden", !W);
+  if (!W) { $("worldBody").innerHTML = ""; return; }
+  const w = W.world, sm = W.summary;
+  const errs = W.parse_errors.map((e) => `<div class="chk"><div>${STATUS.fail}</div><div>${esc(e.file)} does not parse<div class="d">${esc(e.message)}</div></div></div>`).join("");
+  $("worldBody").innerHTML = `
+    <div class="kpis">
+      <div class="card kpi"><div class="k">Components</div><div class="v">${w?.nodes.length ?? 0}</div><div class="s">${w?.groups.length ?? 0} groups · ${w?.edges.length ?? 0} connectors</div></div>
+      <div class="card kpi"><div class="k">People</div><div class="v">${(w?.people.length ?? 0) + (w?.market?.people.length ?? 0)}</div><div class="s">${w?.people.length ?? 0} in the world · ${w?.market?.people.length ?? 0} in the market</div></div>
+      <div class="card kpi"><div class="k">Scenarios</div><div class="v">${W.scenarios.length}</div><div class="s">${esc(W.name ?? "")}</div></div>
+      <div class="card kpi"><div class="k">Local checks</div><div class="v">${sm.pass}<span class="muted" style="font-size:18px"> / ${sm.pass + sm.fail + sm.warn}</span></div><div class="s">${sm.fail} fail · ${sm.warn} warnings</div></div>
+    </div>
+    ${errs ? `<div class="card" style="margin-bottom:16px"><div class="ch"><h2>Files that did not parse</h2></div><div class="cb">${errs}</div></div>` : ""}
+    ${w ? `<div class="grid" style="margin-bottom:16px">
+      <div class="card"><div class="ch"><h2>${esc(w.title)}</h2><span class="right mono">${esc(w.id)}@${esc(w.version)}</span></div><p class="desc">Components and how data and work move between them. Dashed boxes (or the tag in each box) are teams; a dot marks where a scenario plants a fault. Click a box for details.</p><div class="cb" style="padding:12px 0 0"><div class="graphwrap" id="graphwrap">${graphSvg(w)}</div></div></div>
+      <div class="card"><div class="ch"><h2>${selNode ? "Component" : "World"}</h2></div><div class="cb">${nodePanel(w)}</div></div>
+    </div>
+    <div class="two" style="margin-bottom:16px">
+      <div class="card"><div class="ch"><h2>People</h2><span class="right">${w.people.length}</span></div><div class="cb" style="padding-top:8px"><table><thead><tr><th>Name</th><th>Role</th><th>Group</th><th>Owns</th></tr></thead><tbody>${w.people.map((p) => `<tr><td><b>${esc(p.name)}</b><div class="faint small mono">${esc(p.id)}</div></td><td>${esc(p.role)}</td><td>${esc(p.org_unit ?? "")}</td><td class="small">${esc(p.owns.join(", "))}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No people in the world itself. Scenarios add the people the solver talks to.</td></tr>`}</tbody></table></div></div>
+      <div class="card"><div class="ch"><h2>World checks</h2><span class="right">${W.world_checks.filter((c) => c.status === "pass").length} of ${W.world_checks.length} pass</span></div><div class="cb" style="padding-top:8px">${checkList(W.world_checks)}</div></div>
+    </div>
+    ${w.market ? marketCard(w.market) : ""}` : `<div class="card" style="margin-bottom:16px"><div class="cb">${checkList(W.world_checks)}</div></div>`}
+    ${W.scenarios.map(scenarioCard).join("")}
+    <div class="card scn"><div class="ch"><h2>After these checks: admission in Sim Hours</h2></div><p class="desc">Sim Hours runs these in order when you check a scenario there. They play the scenario, so they can't run here.</p>
+      <div class="cb"><table><thead><tr><th>#</th><th>Check</th><th>Passes when</th></tr></thead><tbody>${W.admission.map((a, i) => `<tr><td class="num">${i + 1}</td><td class="mono">${esc(a.check)}</td><td class="muted">${esc(a.passes_when)}${a.local ? `<div class="small faint">Checked here: ${esc(a.local)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
+  const gw = $("graphwrap");
+  if (gw) gw.onclick = (e) => { const g = e.target.closest("[data-node]"); selNode = g ? (selNode === g.dataset.node ? null : g.dataset.node) : null; renderWorld(); };
 }
 
 async function refresh() {

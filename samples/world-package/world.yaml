@@ -1,0 +1,26 @@
+# A small invented world for the world viewer's tests and demo: a shop texts customers
+# when their order is ready. Not a real Sim Hours world; the hashes are placeholders.
+schema: world.v3
+id: software/shop-pickup-texts
+version: 1.0.0
+title: Shop pickup texts
+summary: A shop's order system texts customers when their pickup order is ready.
+domain: {id: software, version: 1.0.0, hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
+context: {timezone: UTC, business: "one shop, web and kiosk orders"}
+components:
+- {id: web, title: Web shop, fidelity: simulated, use: {type: builtin, ref: builtin/ui_app@1}, props: {team: storefront}, layout: {col: 0, row: 0}}
+- {id: orders-api, title: Orders API, fidelity: simulated, use: {type: builtin, ref: builtin/service@1}, props: {team: storefront}, layout: {col: 1, row: 0}}
+- {id: notify-outbox, title: Notify outbox, fidelity: simulated, use: {type: builtin, ref: builtin/outbox@1}, props: {team: messaging}, layout: {col: 2, row: 0}}
+- {id: notifier, title: Notifier, fidelity: simulated, use: {type: builtin, ref: builtin/worker@1}, props: {team: messaging, source: notify-outbox}, layout: {col: 3, row: 0}}
+- {id: textline, title: SMS provider, fidelity: simulated, use: {type: builtin, ref: builtin/external_api@1}, props: {team: vendors}, layout: {col: 4, row: 0}}
+- {id: ops-board, title: Ops dashboard, fidelity: simulated, use: {type: builtin, ref: builtin/dashboard@1}, props: {team: messaging, metric: texts_sent, ratio_bp: 10000, source: notify-outbox}, layout: {col: 2, row: 1}}
+connectors:
+- {id: c1, from: {component: web, port: out}, to: {component: orders-api, port: in}, kind: query, protocol: rest}
+- {id: c2, from: {component: orders-api, port: out}, to: {component: notify-outbox, port: in}, kind: stream, protocol: sql}
+- {id: c3, from: {component: notify-outbox, port: out}, to: {component: notifier, port: in}, kind: stream, protocol: sql}
+- {id: c4, from: {component: notifier, port: out}, to: {component: textline, port: in}, kind: stream, protocol: rest}
+- {id: c5, from: {component: notify-outbox, port: metrics}, to: {component: ops-board, port: in}, kind: batch, protocol: sql}
+people:
+- {id: maren, name: Maren Holt, org_unit: storefront, owns: [web, orders-api], model: {id: personas/shop-lead, version: 1.0.0, hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}, props: {role: Shop lead}}
+- {id: idris, name: Idris Bello, org_unit: messaging, owns: [notify-outbox, notifier, ops-board], model: {id: personas/engineer, version: 1.0.0, hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}, props: {role: Messaging engineer}}
+- {id: sol, name: Sol Ferreira, org_unit: vendors, owns: [textline], model: {id: personas/vendor-manager, version: 1.0.0, hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}, props: {role: Vendor manager}}

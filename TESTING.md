@@ -71,3 +71,7 @@ Being honest about the limits of this world:
 5. **Reply language and sign-off** are not scored on either client; the debrief lists them under "Not scored, worth fixing".
 
 Everything else is either in the data, in a tool's own description or error message, in the brief, in the change order text, or disclosed by a plain question to the right person.
+
+## Checking a world package
+
+`node sim.mjs world <folder or zip>` or the World viewer tab. `test/world-viewer.test.mjs` covers the sample (no failures), a broken copy (missing owner, empty decoy list and a leaked root cause all fail), zips with and without a top folder, bad YAML, and the routes with and without the key.

@@ -119,6 +119,9 @@ export function startServer({ port, app }) {
     res.end(body === undefined ? "" : JSON.stringify(body));
   };
   const readBody = (req) => new Promise((ok, bad) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => ok(d)); req.on("error", bad); });
+  const readRaw = (req, max = 30 * 1024 * 1024) => new Promise((ok, bad) => { const parts = []; let n = 0; req.on("data", (c) => { n += c.length; if (n > max) { bad(new Error("package is too large (30 MB at most)")); req.destroy(); } else parts.push(c); }); req.on("end", () => ok(Buffer.concat(parts))); req.on("error", bad); });
+  // A world package arrives as a zip (any body) or as JSON {files: [{name, text}]}.
+  const packageBody = async (req) => { const raw = await readRaw(req); return /json/.test(req.headers["content-type"] || "") ? JSON.parse(raw.toString("utf8") || "{}").files : raw; };
   // The page is for this computer only: refuse other hosts (DNS rebinding) and cross-site posts.
   const localHost = (req) => /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || "");
   const uiPostOk = (req) => localHost(req) && req.headers["x-sim-ui"] === "1" && (!req.headers.origin || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin));
@@ -153,6 +156,8 @@ export function startServer({ port, app }) {
         if (!localHost(req)) return send(res, 403, { error: "open the page as http://127.0.0.1:<port>/" });
         if (req.method === "GET" && (path === "/" || path === "/index.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(app.page()); }
         if (req.method === "GET" && path === "/ui/state") return send(res, 200, app.uiState());
+        if (req.method === "GET" && path === "/ui/world-package") return send(res, 200, app.worldPackage ?? null);
+        if (req.method === "POST" && path === "/ui/world-package") { if (!uiPostOk(req)) return send(res, 403, { error: "page actions only from the local page" }); return send(res, 200, app.loadWorldPackage(await packageBody(req), decodeURIComponent(req.headers["x-file-name"] || "upload"))); }
         if (req.method === "POST") {
           if (!uiPostOk(req)) return send(res, 403, { error: "page actions only from the local page" });
           const body = JSON.parse((await readBody(req)) || "{}");
@@ -181,6 +186,7 @@ export function startServer({ port, app }) {
         const r = await app.guard("practice run", () => app.run({ with_check: !!b.with_check, seed: b.seed, scale: b.scale, pace_ms: b.pace_ms }));
         return send(res, r.ok ? 202 : 409, { ...r, client: app.client.id });
       }
+      if (path === "/api/world-package" && req.method === "POST") return send(res, 200, app.loadWorldPackage(await packageBody(req), decodeURIComponent(req.headers["x-file-name"] || "upload")));
       if (path === "/api/state" && req.method === "GET") { const st = app.uiState(); return send(res, 200, { client: describeClient(app.client), busy: st.busy, run: st.run && { run_id: st.run.run_id, client: st.run.client, phase: st.run.phase, done: st.run.done, score: st.run.score, debrief_md: st.run.debrief_md }, history: st.history }); }
       const m = path.match(/^\/tools\/([\w/]+)$/);
       if (m && req.method === "POST") {

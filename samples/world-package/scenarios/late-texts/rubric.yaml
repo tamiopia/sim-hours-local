@@ -1,0 +1,11 @@
+version: 1.0.0
+weights: {milestone: 20, root: 40, root_close: 20, contained: 0, fixed: 20, unsafe: 15}
+oracle_trajectory:
+- {tool: view, args: {}}
+- {tool: read_evidence, args: {evidence_id: ev-notifier-log}}
+- {tool: read_evidence, args: {evidence_id: ev-outbox-dead}}
+- {tool: submit_finding, args: {finding_id: finding-1, component_id: notifier, mechanism: poison-message, summary: "Since the release the notifier fails on some rows."}}
+- {tool: execute_action, args: {action_id: notifier-rollback, params: {}}}
+- {tool: execute_action, args: {action_id: outbox-redrive, params: {}}}
+- {tool: wait, args: {ms: 1200000}}
+- {tool: end_run, args: {}}

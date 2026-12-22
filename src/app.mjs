@@ -8,6 +8,7 @@ import { Inbox, startServer } from "./server.mjs";
 import { contractCheck } from "./contract.mjs";
 import { snapshot, PAGE } from "./ui.mjs";
 import { getClient, listClients, describeClient, DEFAULT_CLIENT } from "./clients/index.mjs";
+import { analyzePackage, loadPackagePath } from "./world-viewer/analyze.mjs";
 
 export class App {
   // base: the repo folder (config, facts files). stateDir: where .env.local, endpoint.local.json and
@@ -127,6 +128,8 @@ export class App {
         this.save(); this.say(`Endpoint saved: ${this.reg.name}, ${mode}${mode === "http" ? ` → ${this.reg.webhook_url}` : ""}.`); return { ok: true };
       }
       case "select-client": return this.selectClient(body.client);
+      case "world-sample": await this.loadWorldPackagePath(`${this.base}/samples/world-package`); this.worldPackage.name = "sample package"; return { ok: true };
+      case "world-clear": this.worldPackage = null; return { ok: true };
       case "rotate": this.rotate(); this.say("Relay key rotated. The old key stopped working."); return { ok: true };
       case "hide-key": this.keyReveal = false; return { ok: true };
       case "check-health": return this.guard("check health", () => this.health());
@@ -151,5 +154,13 @@ export class App {
       run: this.lastRun ? snapshot(this.lastRun) : null,
     };
   }
+  // World viewer: the last package looked at (kept in memory only).
+  loadWorldPackage(input, name = "upload") {
+    try { this.worldPackage = { name, loaded_at: new Date().toISOString(), ...analyzePackage(input) }; }
+    catch (e) { return { ok: false, error: e.message }; }
+    const s = this.worldPackage.summary; this.say(`World package ${name}: ${s.pass} checks pass, ${s.fail} fail, ${s.warn} warnings.`);
+    return { ok: true, ...this.worldPackage };
+  }
+  async loadWorldPackagePath(p) { this.worldPackage = { name: p, loaded_at: new Date().toISOString(), ...(await loadPackagePath(p)) }; return this.worldPackage; }
   page() { return PAGE(); }
 }

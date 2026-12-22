@@ -5,6 +5,7 @@
 //   node sim.mjs                 open the page at http://127.0.0.1:7400/ and drive everything from there
 //   node sim.mjs run            [--client larkspur|kilima] [--mode relay|http] [--webhook URL] [--seed N] [--scale 0.25] [--pace ms] [--with-check] [--exit]
 //   node sim.mjs clients         list the clients you can test against
+//   node sim.mjs world <path>    check a Sim Hours world + scenarios package (folder or zip)
 //   node sim.mjs check-health    sends describe
 //   node sim.mjs check-contract  11 contract rules (inferred)
 import { readFileSync } from "node:fs";
@@ -22,6 +23,19 @@ if (flag("port")) cfg.server.port = Number(flag("port"));
 if (flag("reply-timeout")) cfg.endpoint.reply_timeout_s = Number(flag("reply-timeout"));
 if (flag("persona-mode")) cfg.personas.mode = flag("persona-mode");
 
+if (cmd === "world") {
+  // node sim.mjs world <folder or zip>: check a Sim Hours world + scenarios package and print the result.
+  const { loadPackagePath } = await import("./src/world-viewer/analyze.mjs");
+  const target = argv.find((a) => !a.startsWith("--")) ?? resolve(base, "samples/world-package");
+  const r = await loadPackagePath(resolve(target));
+  const mark = { pass: "PASS", fail: "FAIL", warn: "WARN" };
+  console.log(`World ${r.world?.title ?? "(none)"} · ${r.world?.nodes.length ?? 0} components, ${r.world?.edges.length ?? 0} connectors, ${r.world?.people.length ?? 0} people${r.world?.market ? ` (+${r.world.market.people.length} in the market, ${r.world.market.companies.length} companies)` : ""}, ${r.scenarios.length} scenarios`);
+  for (const e of r.parse_errors) console.log(`FAIL  ${e.file}: ${e.message}`);
+  for (const c of r.world_checks) console.log(`${mark[c.status]}  ${c.title}${c.status !== "pass" ? `: ${c.detail}` : ""}`);
+  for (const s of r.scenarios) { console.log(`\nScenario ${s.id}`); for (const c of s.checks) console.log(`${mark[c.status]}  ${c.title}${c.status !== "pass" ? `: ${c.detail}` : ""}`); }
+  console.log(`\n${r.summary.pass} pass, ${r.summary.fail} fail, ${r.summary.warn} warnings. Local checks only: compiling and admission (oracle, no-op, baselines, leakage) run in Sim Hours.`);
+  process.exit(r.summary.fail ? 1 : 0);
+}
 if (cmd === "clients") {
   for (const c of listClients()) console.log(`${c.id.padEnd(10)} ${c.name} · ${c.tagline}\n           ${c.people.length} people · ${c.tools.length} world tools · ${c.hidden_requirements} hidden requirements · ${c.currency.code} · ${c.timezone}\n`);
   console.log("Pick one with --client <id>, SIMHOURS_CLIENT=<id>, \"client\" in config.json, or the selector on the page.");

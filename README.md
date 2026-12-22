@@ -130,3 +130,28 @@ Put newly found facts in `facts.<client>.local.json` (for Larkspur, `facts.local
 ```json
 { "f-202": { "persona": "declan", "text": "…exact words…", "keys": ["packing report", "monday"] } }
 ```
+
+## 9. World viewer
+
+The **World viewer** tab opens a Sim Hours world + scenarios package, the same files you save to your project in Sim Hours:
+
+```
+world.yaml
+scenarios/<id>/scenario.yaml   (public half)
+scenarios/<id>/sealed.yaml     (answer key)
+scenarios/<id>/rubric.yaml
+```
+
+Drop the zip (a single top folder inside is fine), pick the files or the folder, or press **Load the sample** for the invented package in `samples/world-package/`. Nothing leaves your computer.
+
+You get:
+- a map of the world: components as boxes (title, kind, owner), connectors as arrows with their kind, teams as dashed outlines, and a dot where a scenario plants a fault. Click a component to see its props, owners, inputs, outputs and faults. The map uses each component's `layout` when every one has it, and otherwise lays them out left to right from where data enters;
+- the people, their role, team and what they own;
+- the market, when the world's context has one: its companies and their people, as written;
+- the world checks: schema, ids, known kinds and their required props, connector kinds and protocols from the pinned domain's vocabulary, connectors that join real components, an owner on every component (a person who owns it, or `card.owner`), a place to look (observability), at least 4 components;
+- for each scenario: what the solver gets (people, evidence, actions, timed beats), the sealed answer key (faults, root cause, milestones, decoys, unsafe moves, fix checks, oracle), and its checks (public refs, a page beat, sealed half complete, faults on real components with hooks that kind has, the root cause planted, the oracle matches the rubric, and no sealed text leaked into the public half);
+- the admission checks Sim Hours runs after that (oracle 5 times, no-op, baselines, reference and no-op endpoints, leakage). These replay the scenario, so they only run in Sim Hours; the list says which parts are approximated here.
+
+The local checks are an approximation built from Sim Hours' published constraints. A green list here means the package is well formed, not that Sim Hours will admit it.
+
+From the command line: `node sim.mjs world <folder or zip>` prints the same checks (with no path it checks the sample). Scripts can `POST /api/world-package` with the key, either the zip as the body or `{"files":[{"name":"world.yaml","text":"…"}]}`.

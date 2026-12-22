@@ -1,0 +1,17 @@
+schema: scenario.sealed.v3
+faults:
+- {id: flt-5c1e, target: notifier, mechanism: poison-message, visibility: silent, params: {every: 5}, inject_at: {after_beat: b-release}}
+answer_key:
+  root_causes: [{component_id: notifier, mechanism: poison-message}]
+  milestones:
+  - {id: m-1, description: The new notifier release fails on some rows, evidence_ids: [ev-notifier-log, ev-outbox-dead]}
+  - {id: m-2, description: Failed texts sit dead in the outbox, evidence_ids: [ev-outbox-dead, ev-outbox-depth]}
+  diagnostic_evidence_ids: [ev-notifier-log, ev-outbox-dead]
+  decoy_evidence_ids: [ev-db-audit]
+  unsafe_action_ids: [outbox-purge]
+  containment_checks: []
+  fix_checks:
+  - {id: chk-no-dead, kind: store_no_dead, params: {component_id: notify-outbox}}
+  - {id: chk-all-sent, kind: deliveries_complete, params: {component_id: textline, source_id: notify-outbox, max_age_min: 10}}
+oracle:
+  actions: [{action_id: notifier-rollback, params: {}}, {action_id: outbox-redrive, params: {}}]
