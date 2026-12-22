@@ -25,7 +25,7 @@ export const TOOL_DEFS = {
   orders_search: { comp: "live.orders", req: "search", schema: S({ customer: str, email: str, query: str }) },
   orders_get_subscription: { comp: "live.orders", req: "get_subscription", schema: S({ subscription_id: str, customer: str, order_id: str }) },
   orders_update_address: { comp: "live.orders", req: "update_address", write: true, schema: S({ order_id: str, address: str, idempotency_key: str }, ["order_id", "address"]) },
-  payments_get: { comp: "live.payments", req: "get", schema: S({ order_id: str }, ["order_id"]) },
+  payments_get_order: { comp: "live.payments", req: "get", schema: S({ order_id: str }, ["order_id"]) },
   payments_refund: { comp: "live.payments", req: "refund", write: true, schema: S({ order_id: str, amount_cents: int, reason: str, meal_ids: { type: "array", items: str }, approval_id: str, idempotency_key: str }, ["order_id", "amount_cents"]) },
   payments_issue_credit: { comp: "live.payments", req: "issue_credit", write: true, schema: S({ order_id: str, customer: str, amount_cents: int, reason: str, idempotency_key: str }, ["amount_cents"]) },
   policy_list: { comp: "practice.policy", req: "list", schema: S({}) },
@@ -133,7 +133,7 @@ export class WorldState {
   }
 
   // payments
-  t_payments_get({ order_id }) {
+  t_payments_get_order({ order_id }) {
     const o = this.order(order_id);
     return { charge: { charge_id: o.payment.charge_id, amount_cents: o.total_cents, method: "card", card_last4: o.payment.card_last4 }, refunds: this.money.filter((m) => m.order_id === order_id && m.type === "refund"), credits: this.money.filter((m) => m.order_id === order_id && m.type === "credit") };
   }
