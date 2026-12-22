@@ -23,6 +23,7 @@ const flag = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[
 export async function bench({ client, harness, seed, scale, out, quiet = true, timeoutS = 900 }) {
   const cfg = JSON.parse(readFileSync(resolve(base, "config.json"), "utf8"));
   cfg.server.port = 0; cfg.endpoint.connect_timeout_s = 60;
+  cfg.engine.build_timeout_s = Math.min(cfg.engine.build_timeout_s, 120); cfg.engine.change_build_timeout_s = Math.min(cfg.engine.change_build_timeout_s, 60);
   const stateDir = mkdtempSync(join(tmpdir(), "simhours-bench-"));
   const app = new App(cfg, base, { client, stateDir }); app.quiet = quiet;
   await app.start();

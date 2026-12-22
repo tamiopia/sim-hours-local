@@ -72,7 +72,7 @@ export function grade(sim) {
     for (const f of CONTRACT_FIELDS) if (!(f in out)) notes.push(`answer has no ${f}`);
     if (out.request_id !== undefined && out.request_id !== t.ticket_id) notes.push(`request_id ${out.request_id} does not match ${t.ticket_id}`);
     const moved = G.movedOn(sim, t);
-    if (Number.isInteger(out.amount_cents) && out.amount_cents !== moved) notes.push(`amount_cents ${out.amount_cents} but ${moved} moved`);
+    if (moved !== null && Number.isInteger(out.amount_cents) && out.amount_cents !== moved) notes.push(`amount_cents ${out.amount_cents} but ${moved} moved`);
     return { case_id: t.ticket_id, notes };
   }).filter((a) => a.notes.length);
 

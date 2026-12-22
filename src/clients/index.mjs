@@ -2,9 +2,9 @@
 // people, its tools and data, its traffic, its change order and how its cases are graded.
 // To add one, make src/clients/<id>/index.mjs export a client like these and list it here.
 import larkspur from "./larkspur/index.mjs";
-// import kilima from "./kilima/index.mjs";
+import kilima from "./kilima/index.mjs";
 
-export const CLIENTS = { [larkspur.id]: larkspur };
+export const CLIENTS = { [larkspur.id]: larkspur, [kilima.id]: kilima };
 export const DEFAULT_CLIENT = "larkspur";
 
 // The fields the engine, grader, server and page rely on. Tests check every client has them.
