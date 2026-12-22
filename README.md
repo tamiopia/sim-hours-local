@@ -19,8 +19,9 @@ Two clients ship with it:
 node sim.mjs                    # or: node sim.mjs --client kilima
 ```
 
-Then open **http://127.0.0.1:7400/**. It has three tabs:
+Then open **http://127.0.0.1:7400/**. It has three pages in the sidebar:
 
+- **Look**: a clean light page with a dark mode (moon button in the sidebar) and one accent colour you can change under **Settings**; both are remembered in your browser.
 - **Clients**: a card per client with its business, people, tools, currency, time zone and traffic. Press **Use** to switch; the next check or run uses that world.
 - **Endpoint**: register your endpoint (name, contract factory@1.0.0, product, Relay or HTTP webhook URL). For Relay it shows a local test key once, with Copy and Rotate (rotating stops the old key at once), the relay MCP URL, the steps to connect, and whether your worker is polling right now. Then **Start a run** (seed, scale, pace), **Check health** and **Check contract**.
 - **Run**: the virtual clock on a shift timeline (shift start, change order, fault windows), progress per traffic driver, every ticket as it arrives with what your harness answered and whether the grader marks it right or wrong and why, the questions you asked the team, the seven axes and the score updating as the run goes, recent runs per client, and the full debrief at the end. Set "Pace" to 100–300 ms to watch it; 0 runs as fast as your harness answers.

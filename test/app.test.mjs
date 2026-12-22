@@ -40,6 +40,6 @@ test("the API needs the key, the page actions need the page header, and unknown 
     const state = await (await fetch(app.host + "/ui/state")).json();
     assert.equal(state.client.id, "kilima"); assert.equal(state.clients.length, 2);
     const page = await (await fetch(app.host + "/")).text();
-    assert.match(page, /Which client should your harness meet/);
+    assert.match(page, /simhours.accent/); assert.match(page, /simhours.theme/);
   } finally { app.stop(); }
 });
