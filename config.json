@@ -1,0 +1,21 @@
+{
+  "server": { "port": 7400 },
+  "endpoint": {
+    "mode": "relay",
+    "webhook_url": "http://127.0.0.1:8787/endpoint",
+    "agent_id": "00000000-0000-4000-8000-000000000001",
+    "local_key": null,
+    "reply_timeout_s": 30,
+    "ack_timeout_s": 15,
+    "connect_timeout_s": 300
+  },
+  "world": {
+    "seed": 8417,
+    "start_iso": "2026-03-08T18:00:00.000Z",
+    "scale": 1,
+    "approval_delay_ms": 600000,
+    "max_wait_ms": 3600000
+  },
+  "personas": { "mode": "keyword" },
+  "engine": { "build_timeout_s": 600, "change_build_timeout_s": 300, "pace_ms": 0 }
+}
