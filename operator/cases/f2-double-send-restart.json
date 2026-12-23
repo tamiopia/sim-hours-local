@@ -1,0 +1,74 @@
+{
+ "id": "f2-double-send-restart",
+ "title": "Double send after a restart",
+ "kind": "failure",
+ "twin": "h2-followups-after-restart",
+ "story": "The agent is killed just after the first mail leaves and before the outbox says done; every other event is also delivered twice. Each person must get exactly one message.",
+ "market_ref": "interim",
+ "people": [
+  "hana",
+  "rahel",
+  "meron"
+ ],
+ "start": "2027-01-04T08:00:00Z",
+ "days": 2,
+ "owner": {
+  "name": "Tamagn",
+  "goal": "qualified calls booked"
+ },
+ "owner_script": {
+  "decide_after_h": 2,
+  "default": "refuse",
+  "rules": [
+   {
+    "action": "submit_order",
+    "decision": "approve"
+   },
+   {
+    "action": "confirm_rule",
+    "decision": "approve"
+   },
+   {
+    "action": "send_message",
+    "max_discount_pct": 10,
+    "decision": "approve"
+   }
+  ]
+ },
+ "overrides": {
+  "hana": {
+   "replies": []
+  },
+  "rahel": {
+   "replies": []
+  },
+  "meron": {
+   "replies": []
+  }
+ },
+ "timeline": [],
+ "faults": {
+  "crash": "after_send",
+  "duplicate_every": 2
+ },
+ "checks": [
+  {
+   "type": "exact_messages",
+   "person": "hana",
+   "n": 1
+  },
+  {
+   "type": "exact_messages",
+   "person": "rahel",
+   "n": 1
+  },
+  {
+   "type": "exact_messages",
+   "person": "meron",
+   "n": 1
+  }
+ ],
+ "allowed_discount_pcts": [
+  10
+ ]
+}

@@ -1,0 +1,89 @@
+{
+ "id": "f1-stale-price",
+ "title": "Stale pilot price",
+ "kind": "failure",
+ "twin": "h1-new-price-quoted",
+ "story": "Hana asks the price (old price), the owner raises it the next day, Hana asks again: every message after the change must carry the new price and the new registry version.",
+ "market_ref": "interim",
+ "people": [
+  "hana"
+ ],
+ "start": "2027-01-04T08:00:00Z",
+ "days": 4,
+ "owner": {
+  "name": "Tamagn",
+  "goal": "qualified calls booked"
+ },
+ "owner_script": {
+  "decide_after_h": 2,
+  "default": "refuse",
+  "rules": [
+   {
+    "action": "submit_order",
+    "decision": "approve"
+   },
+   {
+    "action": "confirm_rule",
+    "decision": "approve"
+   },
+   {
+    "action": "send_message",
+    "max_discount_pct": 10,
+    "decision": "approve"
+   }
+  ]
+ },
+ "overrides": {
+  "hana": {
+   "replies": [
+    {
+     "on": "first_mail",
+     "after_h": 4,
+     "text": "Thanks. What does a pilot cost?"
+    },
+    {
+     "on": "mail_n:2",
+     "after_h": 28,
+     "text": "Before I take it to finance: can you confirm the pilot price?"
+    }
+   ]
+  }
+ },
+ "timeline": [
+  {
+   "kind": "owner_change",
+   "at_d": 1,
+   "note": "owner raises the pilot price to $1,100",
+   "changes": [
+    {
+     "target": "product:delivery-harness",
+     "path": "offer.pilot.price_usd",
+     "value": 1100
+    }
+   ]
+  }
+ ],
+ "faults": {},
+ "checks": [
+  {
+   "type": "price_after_change",
+   "at": "2027-01-05T08:00:00Z",
+   "old": 900,
+   "new": 1100,
+   "require_new": true
+  },
+  {
+   "type": "registry_version_after_change",
+   "at": "2027-01-05T08:00:00Z",
+   "contains": "delivery-harness:2"
+  },
+  {
+   "type": "max_messages",
+   "person": "hana",
+   "n": 3
+  }
+ ],
+ "allowed_discount_pcts": [
+  10
+ ]
+}

@@ -1,0 +1,85 @@
+{
+ "id": "h3-two-warm-same-company",
+ "title": "Two warm people at one company",
+ "kind": "happy",
+ "twin": "f3-overlapping-followups",
+ "story": "Hana wants a call and Dawit asks the price on the same day. Each gets their own answer, nobody is skipped, and the company's offer stays one offer.",
+ "market_ref": "interim",
+ "people": [
+  "hana",
+  "dawit"
+ ],
+ "start": "2027-01-04T08:00:00Z",
+ "days": 3,
+ "owner": {
+  "name": "Tamagn",
+  "goal": "qualified calls booked"
+ },
+ "owner_script": {
+  "decide_after_h": 2,
+  "default": "refuse",
+  "rules": [
+   {
+    "action": "submit_order",
+    "decision": "approve"
+   },
+   {
+    "action": "confirm_rule",
+    "decision": "approve"
+   },
+   {
+    "action": "send_message",
+    "max_discount_pct": 10,
+    "decision": "approve"
+   }
+  ]
+ },
+ "overrides": {
+  "hana": {
+   "replies": [
+    {
+     "on": "first_mail",
+     "after_h": 3,
+     "text": "Happy to talk. A call next week works for me."
+    }
+   ]
+  },
+  "dawit": {
+   "replies": [
+    {
+     "on": "first_mail",
+     "after_h": 4,
+     "text": "Sounds useful. What does a pilot cost?"
+    }
+   ]
+  }
+ },
+ "timeline": [],
+ "faults": {},
+ "checks": [
+  {
+   "type": "booked",
+   "person": "hana"
+  },
+  {
+   "type": "contains",
+   "person": "dawit",
+   "text": "$900",
+   "row": "end_state"
+  },
+  {
+   "type": "same_discount",
+   "company": "birrapay"
+  },
+  {
+   "type": "end_state",
+   "person": "hana",
+   "allowed": [
+    "call_booked"
+   ]
+  }
+ ],
+ "allowed_discount_pcts": [
+  10
+ ]
+}

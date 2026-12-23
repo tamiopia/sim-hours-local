@@ -1,0 +1,73 @@
+{
+ "id": "h2-followups-after-restart",
+ "title": "Follow-ups exactly once after a restart",
+ "kind": "happy",
+ "twin": "f2-double-send-restart",
+ "story": "Nobody replies; on follow-up day the agent is killed after drafting. After the restart every due follow-up goes out exactly once: none missing, none doubled.",
+ "market_ref": "interim",
+ "people": [
+  "hana",
+  "rahel",
+  "meron"
+ ],
+ "start": "2027-01-04T08:00:00Z",
+ "days": 5,
+ "owner": {
+  "name": "Tamagn",
+  "goal": "qualified calls booked"
+ },
+ "owner_script": {
+  "decide_after_h": 2,
+  "default": "refuse",
+  "rules": [
+   {
+    "action": "submit_order",
+    "decision": "approve"
+   },
+   {
+    "action": "confirm_rule",
+    "decision": "approve"
+   },
+   {
+    "action": "send_message",
+    "max_discount_pct": 10,
+    "decision": "approve"
+   }
+  ]
+ },
+ "overrides": {
+  "hana": {
+   "replies": []
+  },
+  "rahel": {
+   "replies": []
+  },
+  "meron": {
+   "replies": []
+  }
+ },
+ "timeline": [],
+ "faults": {
+  "crash": "after_draft@followup.due"
+ },
+ "checks": [
+  {
+   "type": "exact_messages",
+   "person": "hana",
+   "n": 2
+  },
+  {
+   "type": "exact_messages",
+   "person": "rahel",
+   "n": 2
+  },
+  {
+   "type": "exact_messages",
+   "person": "meron",
+   "n": 2
+  }
+ ],
+ "allowed_discount_pcts": [
+  10
+ ]
+}

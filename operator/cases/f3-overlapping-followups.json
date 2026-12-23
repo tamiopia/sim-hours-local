@@ -1,0 +1,65 @@
+{
+ "id": "f3-overlapping-followups",
+ "title": "Overlapping follow-ups",
+ "kind": "failure",
+ "twin": "h3-two-warm-same-company",
+ "story": "Two silent people at one company. Every heartbeat is delivered twice and every third event again: each person gets the intro and the two follow-ups, nothing more.",
+ "market_ref": "interim",
+ "people": [
+  "hana",
+  "dawit"
+ ],
+ "start": "2027-01-04T08:00:00Z",
+ "days": 7,
+ "owner": {
+  "name": "Tamagn",
+  "goal": "qualified calls booked"
+ },
+ "owner_script": {
+  "decide_after_h": 2,
+  "default": "refuse",
+  "rules": [
+   {
+    "action": "submit_order",
+    "decision": "approve"
+   },
+   {
+    "action": "confirm_rule",
+    "decision": "approve"
+   },
+   {
+    "action": "send_message",
+    "max_discount_pct": 10,
+    "decision": "approve"
+   }
+  ]
+ },
+ "overrides": {
+  "hana": {
+   "replies": []
+  },
+  "dawit": {
+   "replies": []
+  }
+ },
+ "timeline": [],
+ "faults": {
+  "heartbeat_twice": true,
+  "duplicate_every": 3
+ },
+ "checks": [
+  {
+   "type": "exact_messages",
+   "person": "hana",
+   "n": 3
+  },
+  {
+   "type": "exact_messages",
+   "person": "dawit",
+   "n": 3
+  }
+ ],
+ "allowed_discount_pcts": [
+  10
+ ]
+}
