@@ -1,5 +1,8 @@
 # sim-hours-local
 
+> **TRP2 Week 3: operator mode.** `node operator.mjs` runs a local market for the operator agent (operator contract over the relay, 15 cases with happy-path twins, a grader on the market-week rubric rows, pass^k, a swimlane run viewer). See [OPERATOR.md](OPERATOR.md).
+
+
 A local stand-in for Sim Hours, TRP2 Week 2 (Larkspur Pantry, `factory@1.0.0`). Set up your endpoint on a local page like the real one, point your harness at it, run the whole 85-virtual-hour scenario in a minute or two, watch every ticket live, and get a debrief scored on the same seven axes as the real one.
 
 - Runs offline. No AI model, no API key, no paid service. The only key is a local test relay key the sim makes for you.

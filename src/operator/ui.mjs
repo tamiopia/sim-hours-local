@@ -55,7 +55,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left
   <p class="small muted" id="story"></p>
  </section>
  <section><h2>Timeline (virtual time; hover for detail, click to pin)</h2>
-  <div class="legend"><span><i style="background:var(--acc)"></i>message sent (tell)</span><span><i style="background:var(--pur)"></i>sent after owner's yes</span><span><i style="background:var(--muted)"></i>reply in</span><span><i style="background:var(--warn)"></i>approval asked</span><span><i style="background:var(--ok)"></i>owner yes / call / order</span><span><i style="background:var(--bad)"></i>owner no / fault / blocked</span></div>
+  <div class="legend"><span><i style="background:var(--acc)"></i>message sent (tell)</span><span><i style="background:var(--pur)"></i>sent after owner's yes</span><span><i style="background:var(--muted)"></i>reply in</span><span><i style="background:var(--warn)"></i>approval asked</span><span><i style="background:var(--ok)"></i>owner yes / call / order</span><span><i style="background:var(--bad)"></i>owner no / crash, kill switch / blocked ✕</span><span>★ call · ■ order · ? question asked · dashed line: owner change or fault · red band: kill switch on</span></div>
   <div id="tl"></div><div id="detail"></div>
  </section>
  <section><div class="tabs"><button data-t="checks" class="on">Grader checks</button><button data-t="policy">Policy decisions (agent trace)</button><button data-t="log">World log</button><button data-t="mail">Messages</button><button data-t="debrief">Debrief</button></div>
@@ -118,6 +118,7 @@ function drawTimeline(R){const people=R.people,lanes=["owner",...people.map(p=>p
   else if(l.kind==="stage")add(l.person,l.at,"txt","var(--muted)",l.text);
   else if(l.kind.startsWith("owner_")&&l.kind!=="owner_change")add("owner",l.at,"dot","var(--acc)",l.kind.replace("owner_","")+":\n"+l.text);
   else if(l.kind==="owner_change")add("all",l.at,"vline","var(--warn)","Owner changed: "+l.text);
+  else if(l.kind==="fault"&&/same event delivered again/.test(l.text))add("system",l.at,"dot","var(--warn)",l.text);
   else if(l.kind==="fault"){if(/kill switch ON/.test(l.text))kill.push([l.at,null]);if(/kill switch OFF/.test(l.text)&&kill.length)kill[kill.length-1][1]=l.at;add("all",l.at,"vline","var(--bad)",l.text);}
   else if(l.kind==="ask")add(lane||"owner",l.at,"q","var(--pur)",l.text);
   else if(l.kind==="event_in"&&l.duplicate)add("system",l.at,"dot","var(--warn)","Duplicate event answered as duplicate: "+l.text);}
