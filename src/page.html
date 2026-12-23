@@ -226,6 +226,17 @@ details[open] summary::before{content:"− "}
 .graph .node.fixed rect{fill:var(--accent-soft);stroke:var(--accent)}
 .graph .node.seen rect{fill:var(--muted-bg)}
 .graph .node .tag{font:600 10.5px var(--mono);fill:var(--accent)}
+.graph.fit{width:100%;height:auto;max-height:72vh}
+.card.fs{position:fixed;inset:0;z-index:40;margin:0!important;border-radius:0;border:0;display:flex;flex-direction:column;overflow:hidden;background:var(--card)}
+.card.fs>.cb{flex:1;min-height:0;display:flex;flex-direction:column}
+.card.fs .graphwrap{flex:1;min-height:0;border-radius:0}
+.card.fs .graph.fit{width:100%;height:100%;max-height:none}
+.card.fs .player{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) 360px}
+.card.fs .player>div:first-child{display:flex;flex-direction:column;min-height:0}
+.card.fs .player .now{overflow:auto}
+.card.fs .elog{max-height:22vh;flex:none}
+.card.fs .desc{display:none}
+.viewbtns{display:inline-flex;gap:6px;align-items:center}
 .player{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
 @media (max-width:1100px){.player{grid-template-columns:1fr}}
 .pctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--border)}
@@ -730,7 +741,7 @@ function graphSvg(w, ov = null) {
       ${ov?.tags.get(n.id) ? `<text class="tag" x="${g.NW - 8}" y="19" text-anchor="end">${esc(ov.tags.get(n.id))}</text>` : ""}</g>`);
   }
   const arrow = (id, c) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`;
-  return `<svg class="graph" width="${g.width}" height="${g.height}" viewBox="0 0 ${g.width} ${g.height}"><defs>${arrow("arr", "var(--border-strong)")}${arrow("arrH", "var(--accent)")}</defs>${out.join("")}</svg>`;
+  return `<svg class="graph${FIT ? " fit" : ""}" width="${g.width}" height="${g.height}" viewBox="0 0 ${g.width} ${g.height}"><defs>${arrow("arr", "var(--border-strong)")}${arrow("arrH", "var(--accent)")}</defs>${out.join("")}</svg>`;
 }
 const checkList = (cs) => cs.map((c) => `<div class="chk"><div>${STATUS[c.status]}</div><div>${esc(c.title)}${c.detail && c.status !== "pass" ? `<div class="d">${esc(c.detail)}</div>` : c.detail ? `<div class="d faint">${esc(c.detail)}</div>` : ""}</div></div>`).join("");
 function nodePanel(w) {
@@ -774,6 +785,26 @@ function scenarioCard(s) {
       <div><div style="font-weight:600;margin-bottom:6px">Local checks</div>${checkList(loc)}</div>
     </div></div></div>`;
 }
+// ---------- full screen and fit
+let FS = null, FIT = localStorage.getItem("simhours.fit") !== "0";
+const viewButtons = (which) => `<button class="btn outline" data-fit title="${FIT ? "Show at actual size (scroll to move around)" : "Fit the whole world in view"}">${FIT ? "Actual size" : "Fit to view"}</button><button class="btn${FS === which ? "" : " outline"}" data-fs="${which}" title="${FS === which ? "Leave full screen (Esc)" : "Full screen"}">${FS === which ? "Exit full screen" : "Full screen"}</button>`;
+function rerenderViews() { renderWorld(); renderPlayer(); }
+function setFS(which) {
+  FS = which;
+  document.body.style.overflow = FS ? "hidden" : "";
+  try {
+    if (FS && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    if (!FS && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  } catch {}
+  rerenderViews();
+}
+function wireViewButtons(root) {
+  for (const b of root?.querySelectorAll?.("[data-fs]") ?? []) b.onclick = () => setFS(FS === b.dataset.fs ? null : b.dataset.fs);
+  for (const b of root?.querySelectorAll?.("[data-fit]") ?? []) b.onclick = () => { FIT = !FIT; localStorage.setItem("simhours.fit", FIT ? "1" : "0"); rerenderViews(); };
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && FS) setFS(null); });
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && FS) setFS(null); });
+
 // ---------- scenario player
 let PL = null, plTimer = null;
 const MODE_LABEL = { oracle: "Right path", noop: "Do nothing", unsafe: "Unsafe move" };
@@ -819,8 +850,8 @@ function renderPlayer() {
       ${last && PL.mode === "oracle" ? `<span>Admission</span><div>${badge(r.admitted ? "pass" : "fail")} ${r.admitted ? "the oracle path fixes it" : "the oracle path does not pass"}</div>` : ""}
       ${last && PL.mode === "noop" ? `<span>No-op check</span><div>${badge(p.fix_checks.every((c) => c.status === "fail") ? "pass" : "fail")} ${p.fix_checks.every((c) => c.status === "fail") ? "doing nothing does not fix it, as Sim Hours requires" : "doing nothing passes a fix check, which Sim Hours rejects"}</div>` : ""}
     </div>`;
-  box.innerHTML = `<div class="card" style="margin-bottom:16px">
-    <div class="ch"><div><h2>Playing: ${esc(s.title)}</h2><p class="mono">${esc(s.id)}</p></div><span class="right"><button class="btn ghost" id="plClose">Close</button></span></div>
+  box.innerHTML = `<div class="card${FS === "player" ? " fs" : ""}" style="margin-bottom:16px">
+    <div class="ch"><div><h2>Playing: ${esc(s.title)}</h2><p class="mono">${esc(s.id)}</p></div><span class="right viewbtns">${viewButtons("player")}<button class="btn ghost" id="plClose">Close</button></span></div>
     <div class="pctl">
       <select id="plScn" class="btn outline" style="max-width:260px">${W.scenarios.filter((x) => x.playback?.oracle?.events).map((x) => `<option value="${esc(x.id)}"${x.id === s.id ? " selected" : ""}>${esc(x.title)}</option>`).join("")}</select>
       <div class="seg" id="plMode">${modes.map((m) => `<button data-mode="${m}" class="${m === PL.mode ? "on" : ""}" title="${esc(s.playback[m].title)}">${MODE_LABEL[m] ?? m}</button>`).join("")}</div>
@@ -847,7 +878,8 @@ function renderPlayer() {
     <div class="elog" id="plLog">${p.events.map((x, k) => `<div class="ev ${k < PL.i ? "past" : k === PL.i ? "cur" : "future"}" data-k="${k}"><span class="tm">${plClock(p, x.t).main}</span><span>${esc(x.title)}</span><span>${badge(x.status)}</span></div>`).join("")}</div>
   </div>`;
   const go = (k) => { PL.i = k; if (PL.i >= p.events.length - 1) stopPlay(); renderPlayer(); };
-  $("plClose").onclick = () => { stopPlay(); PL = null; renderPlayer(); };
+  $("plClose").onclick = () => { stopPlay(); PL = null; if (FS === "player") setFS(null); renderPlayer(); };
+  wireViewButtons(box);
   $("plScn").onchange = (ev) => openPlayer(ev.target.value);
   $("plMode").onclick = (ev) => { const b = ev.target.closest("[data-mode]"); if (b) { stopPlay(); PL.mode = b.dataset.mode; PL.i = 0; renderPlayer(); } };
   $("plSpeed").onclick = (ev) => { const b = ev.target.closest("[data-speed]"); if (b) { PL.speed = Number(b.dataset.speed); if (PL.playing) { stopPlay(); startPlay(); } renderPlayer(); } };
@@ -878,7 +910,7 @@ function renderWorld() {
     </div>
     ${errs ? `<div class="card" style="margin-bottom:16px"><div class="ch"><h2>Files that did not parse</h2></div><div class="cb">${errs}</div></div>` : ""}
     ${w ? `<div class="grid" style="margin-bottom:16px">
-      <div class="card"><div class="ch"><h2>${esc(w.title)}</h2><span class="right mono">${esc(w.id)}@${esc(w.version)}</span></div><p class="desc">Components and how data and work move between them. Dashed boxes (or the tag in each box) are teams; a dot marks where a scenario plants a fault. Click a box for details.</p><div class="cb" style="padding:12px 0 0"><div class="graphwrap" id="graphwrap">${graphSvg(w)}</div></div></div>
+      <div class="card${FS === "map" ? " fs" : ""}" id="mapCard"><div class="ch"><h2>${esc(w.title)}</h2><span class="right viewbtns"><span class="mono" style="margin-right:6px">${esc(w.id)}@${esc(w.version)}</span>${viewButtons("map")}</span></div><p class="desc">Components and how data and work move between them. Dashed boxes (or the tag in each box) are teams; a dot marks where a scenario plants a fault. Click a box for details.</p><div class="cb" style="padding:12px 0 0"><div class="graphwrap" id="graphwrap">${graphSvg(w)}</div></div></div>
       <div class="card"><div class="ch"><h2>${selNode ? "Component" : "World"}</h2></div><div class="cb">${nodePanel(w)}</div></div>
     </div>
     <div class="two" style="margin-bottom:16px">
@@ -889,6 +921,7 @@ function renderWorld() {
     ${W.scenarios.map(scenarioCard).join("")}
     <div class="card scn"><div class="ch"><h2>After these checks: admission in Sim Hours</h2></div><p class="desc">Sim Hours runs these in order when you check a scenario there. They play the scenario, so they can't run here.</p>
       <div class="cb"><table><thead><tr><th>#</th><th>Check</th><th>Passes when</th></tr></thead><tbody>${W.admission.map((a, i) => `<tr><td class="num">${i + 1}</td><td class="mono">${esc(a.check)}</td><td class="muted">${esc(a.passes_when)}${a.local ? `<div class="small faint">Checked here: ${esc(a.local)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
+  wireViewButtons($("worldBody"));
   for (const b of document.querySelectorAll("[data-play]")) b.onclick = () => openPlayer(b.dataset.play);
   const gw = $("graphwrap");
   if (gw) gw.onclick = (e) => { const g = e.target.closest("[data-node]"); selNode = g ? (selNode === g.dataset.node ? null : g.dataset.node) : null; renderWorld(); };

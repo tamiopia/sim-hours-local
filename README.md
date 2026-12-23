@@ -161,6 +161,8 @@ Press **Play this scenario** on any scenario card. The player runs it on the map
 
 Switch between three paths: **Right path** (the rubric's oracle), **Do nothing** (what Sim Hours' no-op check plays; it must not pass) and **Unsafe move** (the right path plus the first action on the sealed unsafe list). Play, pause, step, drag the slider or click any line of the log; 1×, 2× and 4× speed.
 
+Both the world map and the player have **Full screen** (Esc leaves it) and **Fit to view** / **Actual size**. Fit to view, the default, shrinks the whole world to the space you have; actual size keeps the boxes readable and lets you scroll around. The choice is remembered in the browser.
+
 What the player does not do: it doesn't generate evidence contents (logs, rows, metrics), so it shows what each item is rather than what it says, and the fix checks pass here when every sealed oracle action ran and the fix has had the check's window (`window_min` or `max_age_min`) to settle. The score is a local estimate from the rubric's weights and penalties.
 
 The local checks are an approximation built from Sim Hours' published constraints. A green list here means the package is well formed, not that Sim Hours will admit it.
