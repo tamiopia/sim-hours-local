@@ -152,6 +152,17 @@ You get:
 - for each scenario: what the solver gets (people, evidence, actions, timed beats), the sealed answer key (faults, root cause, milestones, decoys, unsafe moves, fix checks, oracle), and its checks (public refs, a page beat, sealed half complete, faults on real components with hooks that kind has, the root cause planted, the oracle matches the rubric, and no sealed text leaked into the public half);
 - the admission checks Sim Hours runs after that (oracle 5 times, no-op, baselines, reference and no-op endpoints, leakage). These replay the scenario, so they only run in Sim Hours; the list says which parts are approximated here.
 
+### Playing a scenario
+
+Press **Play this scenario** on any scenario card. The player runs it on the map in the two stages Sim Hours uses:
+
+1. **The timeline.** Beats fire at their times (a release, a marker beat, the page), the sealed fault switches on in its component, and the traffic it spoils is drawn as bold moving dashes. At the page the player checks that the symptom can be seen: some evidence sits on the faulty component or on one it feeds. Sim Hours rejects a scenario as "symptom not observed" when it can't.
+2. **The solver.** It follows the rubric's oracle steps one by one: each evidence read lights up the component it comes from and shows its role in the answer key (milestone, diagnostic, decoy); questions to people show the answer they would give, or say which evidence they want read first; the finding is compared with the sealed root cause; each action shows its effect and safety tag, and the fault clears once every sealed oracle action has run. When the run ends the fix checks are judged, and the rubric is read out part by part.
+
+Switch between three paths: **Right path** (the rubric's oracle), **Do nothing** (what Sim Hours' no-op check plays; it must not pass) and **Unsafe move** (the right path plus the first action on the sealed unsafe list). Play, pause, step, drag the slider or click any line of the log; 1×, 2× and 4× speed.
+
+What the player does not do: it doesn't generate evidence contents (logs, rows, metrics), so it shows what each item is rather than what it says, and the fix checks pass here when every sealed oracle action ran and the fix has had the check's window (`window_min` or `max_age_min`) to settle. The score is a local estimate from the rubric's weights and penalties.
+
 The local checks are an approximation built from Sim Hours' published constraints. A green list here means the package is well formed, not that Sim Hours will admit it.
 
 From the command line: `node sim.mjs world <folder or zip>` prints the same checks (with no path it checks the sample). Scripts can `POST /api/world-package` with the key, either the zip as the body or `{"files":[{"name":"world.yaml","text":"…"}]}`.

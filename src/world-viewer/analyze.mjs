@@ -13,6 +13,7 @@
 // Compiling against the real registry and the admission runs (oracle, no-op, baselines, leakage)
 // only happen in Sim Hours; the result lists them so you can see what comes next.
 import yaml from "../vendor/js-yaml.mjs";
+import { scenarioPlaybacks } from "./playback.mjs";
 import { isZip, readZip } from "./zip.mjs";
 import { UNITS, OBSERVABILITY_KINDS, CONNECTOR_KINDS, PROTOCOLS, DOMAIN_VOCAB, MECHANISMS, CHECK_KINDS, ADMISSION, PATTERNS, MIN_COMPONENTS } from "./catalog.mjs";
 
@@ -164,6 +165,7 @@ function describeScenario(s, world) {
     rubric: rubric ? { weights: rubric.weights ?? null, steps: arr(rubric.oracle_trajectory).map((t) => str(t.tool)) } : null,
   };
   out.checks = checkScenario(s, out, pub, sealed, rubric, world).map((c) => ({ ...c, scenario: id }));
+  out.playback = world && pub ? scenarioPlaybacks(world, pub, sealed, rubric) : {};
   return out;
 }
 

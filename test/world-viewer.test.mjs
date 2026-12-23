@@ -102,3 +102,26 @@ test("an owner named on the component's card counts, and connector kinds follow 
   assert.equal(r.world.nodes.find((n) => n.id === "notifier").owner_text, "Messaging team");
   assert.equal(c["in-domain-vocab"], "fail");
 });
+
+test("the player plays a scenario three ways: right path fixes it, doing nothing doesn't, an unsafe move costs points", async () => {
+  const r = await loadPackagePath(sampleDir);
+  const pb = r.scenarios[0].playback;
+  assert.deepEqual(Object.keys(pb).sort(), ["noop", "oracle", "unsafe"]);
+  const o = pb.oracle, n = pb.noop, u = pb.unsafe;
+  assert.ok(o.events.length > 8);
+  assert.ok(o.events.every((e, i) => i === 0 || e.t >= o.events[i - 1].t), "events are in time order");
+  assert.equal(o.symptom.ok, true);
+  assert.ok(o.events.some((e) => e.kind === "fault" && e.faults.includes("notifier")));
+  assert.ok(o.fix_checks.length && o.fix_checks.every((c) => c.status === "pass"));
+  assert.deepEqual(o.finding, { component: "notifier", mechanism: "poison-message" });
+  assert.equal(o.rubric.admitted, true); assert.equal(o.rubric.score, 100);
+  assert.ok(n.fix_checks.every((c) => c.status === "fail")); assert.ok(n.rubric.score < 20);
+  assert.deepEqual(u.unsafe_ran, ["outbox-purge"]); assert.ok(u.rubric.score < o.rubric.score);
+});
+
+test("without the sealed fix, the fix checks fail on the right path too", () => {
+  const files = sampleFiles().map((f) => f.name.endsWith("rubric.yaml") ? { ...f, text: f.text.replace("- {tool: execute_action, args: {action_id: notifier-rollback, params: {}}}\n", "") } : f);
+  const o = analyzePackage({ files }).scenarios[0].playback.oracle;
+  assert.ok(o.fix_checks.every((c) => c.status === "fail"));
+  assert.equal(o.rubric.admitted, false);
+});

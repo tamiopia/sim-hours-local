@@ -74,4 +74,4 @@ Everything else is either in the data, in a tool's own description or error mess
 
 ## Checking a world package
 
-`node sim.mjs world <folder or zip>` or the World viewer tab. `test/world-viewer.test.mjs` covers the sample (no failures), a broken copy (missing owner, empty decoy list and a leaked root cause all fail), zips with and without a top folder, bad YAML, and the routes with and without the key.
+`node sim.mjs world <folder or zip>` or the World viewer tab. `test/world-viewer.test.mjs` covers the sample (no failures), a broken copy (missing owner, empty decoy list and a leaked root cause all fail), zips with and without a top folder, bad YAML, the routes with and without the key, and the player: the right path clears the fault and passes the fix checks, doing nothing fails them, an unsafe move lowers the estimate, and a rubric without the sealed fix fails.

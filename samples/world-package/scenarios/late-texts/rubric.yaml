@@ -4,6 +4,7 @@ oracle_trajectory:
 - {tool: view, args: {}}
 - {tool: read_evidence, args: {evidence_id: ev-notifier-log}}
 - {tool: read_evidence, args: {evidence_id: ev-outbox-dead}}
+- {tool: read_evidence, args: {evidence_id: ev-outbox-depth}}
 - {tool: submit_finding, args: {finding_id: finding-1, component_id: notifier, mechanism: poison-message, summary: "Since the release the notifier fails on some rows."}}
 - {tool: execute_action, args: {action_id: notifier-rollback, params: {}}}
 - {tool: execute_action, args: {action_id: outbox-redrive, params: {}}}
