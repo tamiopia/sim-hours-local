@@ -75,7 +75,11 @@ export class OperatorRun {
 
   async waitConnected(ms = 60000) {
     const t0 = Date.now();
-    while (Date.now() - t0 < ms) { if (this.app.inbox.lastPoll && Date.now() - this.app.inbox.lastPoll < 3000) return true; await sleep(200); }
+    while (Date.now() - t0 < ms) {
+      const ib = this.app.inbox;  // a long-poll waiting right now, or one that ended moments ago
+      if (ib.waiting > 0 || (ib.lastPoll && Date.now() - ib.lastPoll < 3000)) return true;
+      await sleep(200);
+    }
     return false;
   }
 
@@ -110,7 +114,7 @@ export class OperatorRun {
     const mk = this.market, cas = this.cas;
     this.status = "running";
     this.startAgent(true);
-    if (!(await this.waitConnected(this.opts.agentCmd ? 60000 : 5000))) {
+    if (!(await this.waitConnected(this.opts.agentCmd ? 60000 : 30000))) {
       this.say("no agent is polling the relay. Start it (python -m operator_agent run) or pass --agent.");
       this.status = "no agent"; await this.stopAgent();
       return this.finish();

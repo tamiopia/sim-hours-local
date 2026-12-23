@@ -140,6 +140,10 @@ export class OpApp {
         if (path === "/" || path.startsWith("/ui/")) {
           if (!localHost(req)) return send(res, 403, { error: "open the page as http://127.0.0.1:<port>/" });
           if (path === "/") { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(PAGE); }
+          if (req.method === "POST") {
+            if (req.headers["x-sim-ui"] !== "1") return send(res, 403, { error: "page actions only from the local page" });
+            return send(res, 200, await this.uiAction(path.slice(4), JSON.parse((await readBody(req)) || "{}")));
+          }
           if (path === "/ui/state") return send(res, 200, this.uiState());
           if (path === "/ui/case") { const c = this.cases.find((x) => x.id === url.searchParams.get("id")); return c ? send(res, 200, c) : send(res, 404, { error: "no such case" }); }
           if (path === "/ui/run") {
@@ -148,7 +152,6 @@ export class OpApp {
             const f = `${this.base}/runs/${(id || "").replace(/[^\w.-]/g, "")}/timeline.json`;
             return existsSync(f) ? send(res, 200, JSON.parse(readFileSync(f, "utf8"))) : send(res, 404, { error: "no such run" });
           }
-          if (req.method === "POST" && req.headers["x-sim-ui"] === "1") return send(res, 200, await this.uiAction(path.slice(4), JSON.parse((await readBody(req)) || "{}")));
           return send(res, 404, { error: "not found" });
         }
         if (!authOk(req)) { this.say(`✗ ${path} refused: ${req.headers.authorization ? "wrong key" : "no Authorization header"}`); return send(res, 401, { error: "missing or wrong bearer key" }); }
