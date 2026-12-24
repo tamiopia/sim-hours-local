@@ -26,6 +26,8 @@ export class OperatorRun {
     this.start = Date.parse(cas.start ?? "2027-01-04T08:00:00Z");
     this.end = this.start + (cas.days ?? 7) * DAY;
     this.market = new Market(cas, this.start);
+    this.market.factory = app.factory ?? null;  // real delivery mode: pilots go to your Week 2 harness
+    this.market.factoryTag = this.runId;
     this.calls = []; this.pending = new Map(); this.evn = 0; this.lastEvent = null;
     this.agent = null; this.restarts = 0; this.finished = false; this.status = "starting"; this.finalStatus = null;
     this.say = (s) => { this.market.add({ kind: "sim", text: s }); app.say(`[${cas.id}] ${s}`); };
@@ -117,16 +119,31 @@ export class OperatorRun {
     const log = createWriteStream(`${this.dir}/agent.log`, { flags: "a" });
     const child = spawn(cmd, { shell: true, detached: process.platform !== "win32", windowsHide: true, cwd: this.opts.agentDir || process.cwd(), env, stdio: ["ignore", "pipe", "pipe"] });
     child.stdout.pipe(log); child.stderr.pipe(log);
-    child.on("exit", (code) => {
+    child.on("exit", (code, signal) => {
       this.app.forgetPoller?.(this.instances?.at(-1));  // this process is gone: its poller entry goes too
-      this.say(`agent process exited (code ${code})`);
-      this.market.add({ kind: "fault", text: `agent process exited with code ${code}${code === 17 ? " (crash injected)" : ""}` });
+      if (this.stopping) {
+        // the test bed ended the agent at the end of the run (on Windows taskkill /F shows as code 1): not a fault
+        this.say(`agent stopped by the test bed at the end of the run (code ${code ?? signal})`);
+        return;
+      }
+      const why = this.agentLogTail();
+      this.exitReason = { code, signal, why };
+      this.say(`agent process exited on its own (code ${code ?? signal})${code === 17 ? " (crash injected)" : ""}${why ? `: ${why}` : ""}`);
+      this.market.add({ kind: "fault", text: `agent process exited with code ${code ?? signal}${code === 17 ? " (crash injected)" : ""}${why ? `: ${why}` : ""}` });
       if (!this.finished && this.restarts < 3) { this.restarts++; setTimeout(() => { this.say("restarting the agent"); this.startAgent(false); }, 300); }
     });
     this.agent = child;
   }
+  /** The last error-looking line the agent wrote (agent.log), to say why it stopped. */
+  agentLogTail() {
+    try {
+      const lines = readFileSync(`${this.dir}/agent.log`, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(-40);
+      const err = [...lines].reverse().find((l) => /error|exception|traceback|refus|missing|not set|cannot|failed/i.test(l));
+      return (err ?? lines.at(-1) ?? "").slice(0, 240);
+    } catch { return ""; }
+  }
   async stopAgent() {
-    this.finished = true;
+    this.finished = true; this.stopping = true;
     const child = this.agent;
     if (!child || child.exitCode !== null || child.signalCode) return;
     const gone = new Promise((r) => child.once("exit", r));
@@ -226,6 +243,9 @@ export class OperatorRun {
 
     let steps = 0;
     while (mk.agenda.length && mk.agenda[0].at < this.end && !this.stopRequested) {
+      // real delivery: the virtual clock pauses while your harness works on a pilot, so the customer hears
+      // about each real status near the time of the order, not at the end of the week
+      if (this.app.factory?.open(this.runId).length && !this.factoryGaveUp) await this.waitFactory();
       const a = mk.agenda.shift();
       mk.now = Math.max(mk.now, a.at);
       steps++;
@@ -277,6 +297,7 @@ export class OperatorRun {
         default: mk.add({ kind: "sim", text: `unknown agenda item ${a.kind}` });
       }
       await this.settle();
+      await this.flushFactory();
       // a booked call is held at its slot: Sim Hours sends call.updated then
       for (const b of mk.bookings) {
         if (this.callsScheduled?.has(b.booking_id)) continue;
@@ -286,10 +307,44 @@ export class OperatorRun {
       }
       this.status = `running: ${iso(mk.now)}`;
     }
+    await this.waitFactory();
     const st = await this.call("status", {}, 5000);
     this.finalStatus = st.output ?? this.lastStatus ?? null;
     await this.stopAgent();
     return this.finish();
+  }
+
+  // ---- real delivery (factory mode) ----------------------------------------------
+  /** Pass your harness's real progress on each pilot to the agent as delivery status events. */
+  async flushFactory() {
+    const mk = this.market;
+    while (mk.factoryUpdates?.length) {
+      const u = mk.factoryUpdates.shift();
+      const o = mk.orders.find((x) => x.order_id === u.order_id);
+      if (o) { o.status = u.status; o.statuses.push({ status: u.status, at: iso(mk.now) }); Object.assign(o, { score: u.score ?? o.score, message: u.message, factory_run_id: u.factory_run_id }); }
+      mk.add({ kind: "order_status", text: `order ${u.order_id}: ${u.status} (your harness${u.message ? `: ${u.message}` : ""})` });
+      await this.deliver({ id: `status-${u.order_id}-${u.status}`, type: "pilot.status_changed",
+        payload: { order_id: u.order_id, status: u.status, ...(u.score != null ? { score: u.score } : {}), ...(u.served_by_version ? { served_by_version: u.served_by_version } : {}), message: u.message ?? "" } });
+      await this.settle();
+    }
+  }
+  /** At the end of the virtual week, wait (real time) for pilots your harness is still working on. */
+  async waitFactory() {
+    const f = this.app.factory;
+    if (!f) return;
+    const limit = Date.now() + (this.opts.factoryWaitS ?? this.app.factoryWaitS ?? 1800) * 1000;
+    let said = 0;
+    while (f.open(this.runId).length && Date.now() < limit && !this.stopRequested) {
+      if (Date.now() - said > 30000) { said = Date.now(); this.say(`waiting for your harness: ${f.open(this.runId).map((o) => `${o.order_id} ${o.status}`).join(", ")}`); }
+      this.status = `waiting for your harness (${f.open(this.runId).map((o) => o.status).join(", ")})`;
+      await new Promise((r) => setTimeout(r, 1000));
+      await this.flushFactory();
+    }
+    await this.flushFactory();
+    if (f.open(this.runId).length && !this.factoryGaveUp) {
+      this.factoryGaveUp = true;  // stop pausing the clock; later statuses still reach the agent if they come
+      this.market.add({ kind: "fault", text: `your harness had not finished ${f.open(this.runId).map((o) => o.order_id).join(", ")} after ${this.opts.factoryWaitS ?? this.app.factoryWaitS ?? 1800} s` });
+    }
   }
 
   finish() {

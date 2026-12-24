@@ -129,12 +129,16 @@ export class Sim {
       if (!ok) onLine(`No relay poll after ${cfg.endpoint.connect_timeout_s}s. Sending anyway.`);
     }
     L.emit("driver.planned", "engine", { driver: "order", first_at_virtual_ms: 0, items: 1, iteration: 1, last_at_virtual_ms: 0, phase: "order" });
-    const orderRec = await this.send("submit_order", this.client.orderArgs(), { driver: "order", iteration: 1, n: 1, phase: "order" });
+    // orderOverride: an order handed in from outside (operator mode passes a pilot order here as a Factory v1 order)
+    const orderArgs = { ...this.client.orderArgs(), ...(this.orderOverride ?? {}) };
+    const orderRec = await this.send("submit_order", orderArgs, { driver: "order", iteration: 1, n: 1, phase: "order" });
     this.orderRec = orderRec;
+    this.onProgress?.("order", orderRec);
     L.emit("driver.drained", "engine", { delivered: orderRec.ok ? 1 : 0, driver: "order", iteration: 1, missed: orderRec.ok ? 0 : 1, phase: "order" });
     onLine(`submit_order answered (ok=${orderRec.ok}). Waiting for a release (mark_build_complete or record_artifact)…`);
     await this.waitFor(() => st.releases.length > 0, cfg.engine.build_timeout_s * 1000);
     if (!st.releases.length) onLine("No release recorded; going on to acceptance anyway (outcomes will still be graded).");
+    this.onProgress?.("release", st.releases.at(-1) ?? null);
     L.emit("phase.exited", "engine", { exit: 0, iteration: 1, phase: "order", to: "acceptance" });
     st.currentPhase = "acceptance";
     st.now = Math.max(st.now, C.ACCEPTANCE_AT);
@@ -188,6 +192,7 @@ export class Sim {
     writeFileSync(`${this.dir}/grade.json`, JSON.stringify(g, null, 2));
     this.debriefMd = renderReport(g, this); this.finished = true;
     writeFileSync(`${this.dir}/debrief.md`, this.debriefMd);
+    this.onProgress?.("done", g);
     return g;
   }
 }

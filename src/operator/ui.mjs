@@ -143,6 +143,7 @@ const BODY = String.raw`
      <div class="row"><div class="grow"><label>Models</label><select id="mode"><option value="groq">Groq (GROQ_API_KEY in the agent's .env)</option></select></div>
       <div style="width:110px"><label>Runs per case (k)</label><input id="k" type="number" min="1" max="10" value="3"></div></div>
      <p class="small muted" style="margin-top:14px">Run one agent per relay. When the command is set, the page starts the agent for every run and restarts it when a crash fault stops it.</p>
+     <label style="margin-top:14px">Pilot delivery</label><div id="deliv" class="small"></div>
      <label>For an agent you start yourself</label><div class="key" id="key"></div></div></div>
     <div class="card"><div class="ch"><h2>Activity</h2></div><div class="cb"><pre class="log" id="act"></pre></div></div>
    </div>
@@ -185,6 +186,7 @@ function render(){const s=S;
  const two=s.agents_polling>1;$("conn").textContent=two?s.agents_polling+" agents polling":s.connected?"polling the relay":"not polling";$("conndot").className="dot"+(s.connected&&!two?" on":"");
  $("busy").textContent=s.busy?("running "+s.busy):"idle";$("clock").textContent=s.current?("virtual "+s.current.clock.slice(0,16).replace("T"," ")+" · "+s.current.status):"";
  $("key").innerHTML=Object.entries(s.env).map(([k,v])=>esc(k)+"="+esc(v)).join("<br>");
+ const D=s.delivery||{mode:"stub"};$("deliv").innerHTML=D.mode==="factory"?('Real: each pilot goes to your Week 2 harness as a Factory v1 order. Factory '+esc(D.host)+', world '+esc(D.client)+'. Your harness: <b>'+(D.harness_polling?'polling':'not polling')+'</b> '+esc(D.relay_mcp_url)+' (key in .env.local).'+(D.orders||[]).map(o=>'<div class="mono">'+esc(o.order_id)+': '+esc(o.status)+(o.score!=null?' · score '+esc(o.score):'')+'</div>').join("")):'Stand-in: the world marks a pilot building after 24 h and delivered after 72 h. For real orders start the test bed with <span class="mono">--delivery factory</span>.';
  if(!$("cmd").value&&s.agent_cmd)$("cmd").value=s.agent_cmd;if(!$("dir").value&&s.agent_dir)$("dir").value=s.agent_dir;
  $("act").textContent=s.activity.join("\n");$("runall").disabled=!!s.busy;
  const res=Object.fromEntries((s.results||[]).map(r=>[r.case,r]));const ran=(s.results||[]).filter(r=>s.cases.some(c=>c.id===r.case));

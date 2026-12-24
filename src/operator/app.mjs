@@ -37,6 +37,10 @@ export class OpApp {
     this.activity = []; this.current = null; this.busy = null;
     this.results = existsSync(`${base}/runs/operator-results.json`) ? JSON.parse(readFileSync(`${base}/runs/operator-results.json`, "utf8")) : { runs: [] };
     this.agentCmd = opts.agentCmd ?? null; this.agentDir = opts.agentDir ?? null; this.modelMode = opts.modelMode ?? null;
+    // delivery: "stub" (the world fakes building and delivered) or "factory" (pilots go to your Week 2 harness)
+    this.delivery = opts.delivery === "factory" ? "factory" : "stub";
+    this.factoryOpts = { port: opts.factoryPort ?? 7400, client: opts.factoryClient ?? null, scale: opts.factoryScale ?? 0.25 };
+    this.factoryWaitS = opts.factoryWaitS ?? 1800; this.factory = null;
   }
   get host() { return `http://127.0.0.1:${this.port}`; }
   say(s) { const line = `${new Date().toLocaleTimeString()}  ${s}`; this.activity.push(line); if (this.activity.length > 80) this.activity.shift(); console.log(`[op] ${s}`); }
@@ -57,6 +61,8 @@ export class OpApp {
       this.say(`case ${cas.id}, run ${k} of ${runs}: ${run.runId}`);
       const g = await run.run();
       this.say(`case ${cas.id}, run ${k}: ${g.pass ? "PASS" : "FAIL"} (score ${g.score})`);
+      for (const x of (g.checks ?? []).filter((c) => !c.ok)) this.say(`    failed: ${x.what ?? x.id}. Saw: ${x.note}`);
+      if (run.exitReason) this.say(`    the agent stopped on its own during this run: ${run.exitReason.why || `code ${run.exitReason.code}`}`);
       outcomes.push({ run_id: run.runId, pass: g.pass, score: g.score, cost_usd: g.cost_usd });
       await new Promise((r) => setTimeout(r, 400));
     }
@@ -100,6 +106,7 @@ export class OpApp {
     return { busy: this.busy, activity: this.activity.slice(-40), key: this.key, env: this.agentEnv(), agent_cmd: this.agentCmd, agent_dir: this.agentDir,
       connected: this.inbox.lastPoll ? Date.now() - this.inbox.lastPoll < 25000 : false,
       agents_polling: this.activePollers().length,
+      delivery: this.factory ? this.factory.info() : { mode: "stub" },
       cases: this.cases.map((c) => ({ id: c.id, title: c.title, kind: c.kind, twin: c.twin ?? null, story: c.story, days: c.days, people: c.market.people.length })),
       results: this.results.runs, current: r ? { run_id: r.runId, case: r.cas.id, status: r.status, clock: new Date(r.market.now).toISOString() } : null,
       runs: this.listRuns() };
@@ -184,7 +191,13 @@ export class OpApp {
         send(res, 404, { error: "not found" });
       } catch (e) { send(res, 500, { error: e.message }); }
     });
-    return new Promise((ok, bad) => { this.server.on("error", bad); this.server.listen(this.port, "127.0.0.1", () => { this.writeEnv(); ok(this); }); });
+    const up = new Promise((ok, bad) => { this.server.on("error", bad); this.server.listen(this.port, "127.0.0.1", () => { this.writeEnv(); ok(this); }); });
+    if (this.delivery !== "factory") return up;
+    return up.then(async () => {
+      const { FactoryBridge } = await import("./factory.mjs");
+      this.factory = await new FactoryBridge(this.base, { ...this.factoryOpts, say: (x) => this.say(x) }).start();
+      return this;
+    });
   }
-  stop() { this.server?.closeAllConnections?.(); this.server?.close(); }
+  stop() { this.factory?.stop(); this.server?.closeAllConnections?.(); this.server?.close(); }
 }

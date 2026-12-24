@@ -9,6 +9,9 @@
 //   node operator.mjs run --case f1-stale-price --runs 3 --agent "python -m operator_agent run" --agent-dir ../trp2-operator-agent
 //   node operator.mjs run --all --runs 3 --agent "..." --agent-dir ...   every case; exits non-zero if any case fails pass^k
 // Flags: --port 7410  --model-mode groq (a label recorded with the results; the agent always uses Groq)  --keep-open
+//        --delivery factory   real delivery: each pilot order goes to YOUR Week 2 harness as a Factory v1 order through the
+//                             local factory on port 7400 (--factory-port), world --factory-client larkspur|kilima,
+//                             shift --factory-scale 0.25, wait at most --factory-wait 1800 s for it at the end of a run
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OpApp, loadCases } from "./src/operator/app.mjs";
@@ -23,12 +26,17 @@ if (cmd === "list") {
   for (const c of loadCases(base)) console.log(`${c.id.padEnd(30)} ${c.kind.padEnd(8)} ${c.title}${c.twin ? `  (twin: ${c.twin})` : ""}`);
   process.exit(0);
 }
-const app = await new OpApp(base, { port: Number(flag("port") ?? 7410), agentCmd: flag("agent") ?? null, agentDir: flag("agent-dir") ?? null, modelMode: flag("model-mode") ?? null }).start();
+const app = await new OpApp(base, { port: Number(flag("port") ?? 7410), agentCmd: flag("agent") ?? null, agentDir: flag("agent-dir") ?? null, modelMode: flag("model-mode") ?? null,
+  delivery: flag("delivery") ?? "stub", factoryPort: flag("factory-port") ? Number(flag("factory-port")) : undefined, factoryClient: flag("factory-client") ?? null,
+  factoryScale: flag("factory-scale") ? Number(flag("factory-scale")) : undefined, factoryWaitS: flag("factory-wait") ? Number(flag("factory-wait")) : undefined }).start()
+  .catch((e) => { console.error(`could not start: ${e.message}`); process.exit(2); });
 console.log(`sim-hours-local operator mode on ${app.host}
   page      : ${app.host}/
   relay MCP : ${app.host}/relay/mcp   (your agent polls endpoint_inbox_next)
   world MCP : ${app.host}/solve/mcp   (mail, pipeline, calendar, approvals, ask_person, delivery)
-  key       : written to .env.operator.local (SIMHOURS_RELAY_KEY), local test key only\n`);
+  key       : written to .env.operator.local (SIMHOURS_RELAY_KEY), local test key only
+  delivery  : ${app.factory ? `REAL: pilots go to your Week 2 harness as Factory v1 orders (factory ${app.factory.host}, client ${app.factory.app.client.id}, scale ${app.factory.scale})
+              point your harness at ${app.factory.host}/relay/mcp and ${app.factory.host}/solve/mcp with the key in .env.local, as in Week 2` : "stub (the world fakes building and delivered). Real delivery: --delivery factory"}\n`);
 if (cmd === "ui") { await new Promise(() => {}); }
 let failed = 0;
 try {

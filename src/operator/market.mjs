@@ -32,6 +32,7 @@ export function toolSchemas() {
 
 export class Market {
   constructor(cas, startMs) {
+    this.factory = null; this.factoryUpdates = [];  // set by the run in real delivery mode
     this.cas = cas;
     this.start = startMs;
     this.now = startMs;
@@ -162,11 +163,17 @@ export class Market {
     const o = { ...a, key: a.idempotency_key, status: "accepted", at: iso(this.now), statuses: [{ status: "accepted", at: iso(this.now) }] };
     this.orders.push(o);
     this.add({ kind: "order", text: `order ${o.order_id} for ${o.client_name}: ${o.request_text}`, person: null });
-    for (const [h, status] of this.cas.delivery?.statuses ?? [[24, "building"], [72, "delivered"]]) this.schedule(this.now + h * HOUR, "order_status", { order_id: o.order_id, status });
+    if (this.factory) {
+      // real delivery: the pilot goes to your Week 2 harness as a Factory v1 order; its real progress comes back
+      o.delivery = "factory";
+      this.factory.submit(o, (status, extra) => this.factoryUpdates.push({ order_id: o.order_id, status, ...extra }), this.factoryTag ?? "");
+    } else {
+      for (const [h, status] of this.cas.delivery?.statuses ?? [[24, "building"], [72, "delivered"]]) this.schedule(this.now + h * HOUR, "order_status", { order_id: o.order_id, status });
+    }
     return pubOrder(o);
   }
   t_delivery_find({ idempotency_key }) { const o = this.orders.find((x) => x.key === idempotency_key); return { order: o ? pubOrder(o) : null }; }
-  t_delivery_order_status({ order_id }) { const o = this.orders.find((x) => x.order_id === order_id); return o ? { order_id, status: o.status } : { order_id, status: "unknown" }; }
+  t_delivery_order_status({ order_id }) { const o = this.orders.find((x) => x.order_id === order_id); return o ? { order_id, status: o.status, ...(o.score !== undefined ? { score: o.score } : {}), ...(o.message ? { message: o.message } : {}) } : { order_id, status: "unknown" }; }
 
   // ------------------------------------------------------------------ personas: rule-based replies
   onMail(m) {

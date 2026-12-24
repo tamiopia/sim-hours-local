@@ -75,6 +75,8 @@ export class App {
   newSim(label, over) {
     this.inbox.reset();
     const s = new Sim(this.simCfg(over), this.base, { inbox: this.inbox, getKey: () => this.key, label, client: this.client, outDir: this.stateDir, world: { mcp_url: `${this.host}/solve/mcp`, ...this.world, webhook_secret: null } });
+    if (over.order) s.orderOverride = over.order;        // operator mode: a pilot order from the operator agent
+    if (over.onProgress) s.onProgress = over.onProgress;
     this.current = s; return s;
   }
 

@@ -118,3 +118,31 @@ and the agent's `agent-data/` (its traces, checkpoints and memory). pass^k resul
 The operator contract's tool names are from Sim Hours; their argument and result shapes, and the
 world's tool names, are not public and are inferred here. The agent maps world tool names in its
 `tools-map.json`, so the real names change one file.
+
+## Real delivery: your Week 2 harness builds the pilot
+
+By default the world's delivery service is a stand-in: it marks a pilot building after 24 virtual hours
+and delivered after 72, and nothing is built. Start the test bed with `--delivery factory` and each pilot
+the operator agent orders becomes a real Factory v1 order for your Week 2 harness:
+
+```
+node operator.mjs --delivery factory [--factory-client larkspur|kilima] [--factory-scale 0.25] [--factory-wait 1800]
+```
+
+- The test bed also serves the local Sim Hours factory on port 7400 (`--factory-port`), exactly as
+  `node sim.mjs` does, so stop `node sim.mjs` first. Your harness connects there unchanged, with the key
+  in `.env.local` (relay `http://127.0.0.1:7400/relay/mcp`, tools `http://127.0.0.1:7400/solve/mcp`).
+- The order's brief is the world's own brief plus the customer's request from the pilot order.
+- Your harness's real progress goes back to the operator agent as delivery status events: `building`
+  (it accepted submit_order), `built` (it recorded a release), `delivered` (the acceptance shift on that
+  release was graded; the score comes with it) or `failed` (it refused, never answered or never released).
+- The virtual week pauses while your harness works on a pilot, for at most `--factory-wait` seconds.
+- The factory run's files are in `runs/run-<client>-<time>/` (debrief.md, grade.json, events.jsonl).
+- Setup on the page shows the delivery mode, whether your harness is polling, and each pilot's status.
+
+## Why "agent process exited (code 1)"
+
+At the end of every run the test bed stops the agent. On Windows that is `taskkill /T /F`, which ends a
+process with code 1. The log now says "agent stopped by the test bed at the end of the run". An agent that
+stops on its own during a run is logged as "exited on its own" with the last error line from its
+agent.log, and a failed run lists each failed check in the console.
