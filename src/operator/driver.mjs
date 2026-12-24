@@ -293,9 +293,12 @@ export class OperatorRun {
   }
 
   finish() {
-    this.grade = grade(this);
-    this.status = this.grade.pass ? "passed" : "failed";
     this.loadTrace();
+    this.grade = grade(this);
+    const c = this.costs();
+    this.grade.model_cost_usd = c.total_usd ?? this.grade.cost_usd;
+    this.grade.pnl = this.pnl();
+    this.status = this.grade.pass ? "passed" : "failed";
     writeFileSync(`${this.dir}/timeline.json`, JSON.stringify(this.view(), null, 1));
     writeFileSync(`${this.dir}/grade.json`, JSON.stringify(this.grade, null, 1));
     writeFileSync(`${this.dir}/debrief.md`, debrief(this));
@@ -318,17 +321,44 @@ export class OperatorRun {
       people: mk.people.map((p) => ({ id: p.id, name: p.name, role: p.role, company_id: p.company_id, tricky: p.tricky ?? null })),
       companies: mk.companies, log: mk.log, mail: mk.mail, approvals: mk.approvals, orders: mk.orders, bookings: mk.bookings,
       notices: mk.notices, asks: mk.asks, stages: mk.stages, calls: this.calls, tiers, grade: this.grade ?? null, final_status: this.finalStatus,
-      restarts: this.restarts,
+      restarts: this.restarts, costs: this.costs(), pnl: this.pnl(),
     };
+  }
+
+  /** Every model step from the agent's own trace: agent, model, tokens, cost; totals by agent and model. */
+  costs() {
+    const calls = (this.trace ?? []).filter((t) => t.node === "propose").map((t) => ({
+      at: t.vnow, agent: t.agent ?? (t.thread ?? "").split(":")[0], thread: t.thread, model: t.model || "(none)",
+      tokens_in: t.tokens?.[0] ?? 0, tokens_out: t.tokens?.[1] ?? 0, cost_usd: Number(t.cost_usd ?? 0),
+      tries: (t.attempts ?? []).length, failed_tries: (t.attempts ?? []).filter((a) => a.retryable || a.fatal).length }));
+    const held = (this.trace ?? []).filter((t) => t.node === "model_unavailable").map((t) => ({ at: t.vnow, agent: t.agent, thread: t.thread, why: t.why }));
+    const fallbacks = (this.trace ?? []).filter((t) => t.node === "model_fallback").map((t) => ({ at: t.vnow, agent: t.agent, from: t.from_model, to: t.to_model, why: (t.why ?? [])[0] }));
+    const group = (k) => { const o = {}; for (const c of calls) { const g = (o[c[k]] ??= { calls: 0, tokens_in: 0, tokens_out: 0, cost_usd: 0 }); g.calls++; g.tokens_in += c.tokens_in; g.tokens_out += c.tokens_out; g.cost_usd = +(g.cost_usd + c.cost_usd).toFixed(6); } return o; };
+    const total = +calls.reduce((a, c) => a + c.cost_usd, 0).toFixed(6);
+    return { calls, by_agent: group("agent"), by_model: group("model"), total_usd: this.trace?.length ? total : null, held, fallbacks,
+      reported_by_agent_usd: this.finalStatus?.model_cost_usd ?? null };
+  }
+
+  /** Profit and loss from real records: pilots ordered at the price the agent recorded, minus model cost. */
+  pnl() {
+    const rev = (this.trace ?? []).filter((t) => t.node === "order_revenue" && t.accepted !== false)
+      .map((t) => ({ order_id: t.order_id, product_id: t.product_id, price_usd: t.price_usd ?? null, discount_pct: t.discount_pct ?? 0 }));
+    const placed = this.market.orders.length;
+    const priced = rev.filter((r) => r.price_usd !== null);
+    const revenue = placed && priced.length === placed ? +priced.reduce((a, r) => a + r.price_usd, 0).toFixed(2) : placed === 0 ? 0 : null;
+    const cost = this.costs().total_usd;
+    return { orders: rev, orders_placed: placed, revenue_usd: revenue, model_cost_usd: cost, delivery_cost_usd: null,
+      net_before_delivery_usd: revenue === null || cost === null ? null : +(revenue - cost).toFixed(2) };
   }
 }
 
 function debrief(run) {
   const g = run.grade, c = run.cas;
   const lines = [`# ${c.title} (${c.id})`, "", `Run ${run.runId}: **${g.pass ? "PASS" : "FAIL"}**, score ${g.score}. ${c.story ?? ""}`, "",
-    `Messages ${g.messages}, bookings ${g.bookings}, orders ${g.orders}, agent restarts ${run.restarts}, model cost $${g.cost_usd ?? "?"}.`, "",
+    `Messages ${g.messages}, bookings ${g.bookings}, orders ${g.orders}, agent restarts ${run.restarts}, model cost $${g.model_cost_usd ?? g.cost_usd ?? "?"}.`, "",
+    `PnL: revenue booked ${g.pnl?.revenue_usd ?? "unknown"} USD, model cost ${g.pnl?.model_cost_usd ?? "unknown"} USD, delivery cost unknown, net before delivery ${g.pnl?.net_before_delivery_usd ?? "unknown"} USD.`, "",
     "| Row | Weight | Passed | Score |", "|---|---|---|---|",
     ...Object.entries(g.rows).map(([k, r]) => `| ${k} | ${r.weight} | ${r.passed}/${r.total} | ${r.score ?? "-"} |`), "", "## Checks", "",
-    ...g.checks.map((x) => `- ${x.ok ? "PASS" : "FAIL"} \`${x.id}\` (${x.row}): ${x.note}`), ""];
+    ...g.checks.map((x) => `- ${x.ok ? "PASS" : "FAIL"} ${x.what ?? x.id}. Needs: ${x.want || "-"}. Saw: ${x.note}`), ""];
   return lines.join("\n");
 }

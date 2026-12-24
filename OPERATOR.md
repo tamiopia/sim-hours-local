@@ -92,16 +92,22 @@ A case passes when every check passes; pass^k when all k runs pass.
 
 ## The page
 
-- **Your agent:** command, folder, model mode, k; **Run all cases**.
-- **Cases:** each failure case beside its twin, with the last pass^k and one dot per run.
-- **pass^k by case:** the table; click a dot to open that run.
-- **Run:** score and rubric rows; a swimlane **timeline** in virtual time with one lane per person,
-  the owner and the system: messages sent (blue, purple when sent after the owner's yes), replies,
-  approvals asked and decided, questions asked, calls, orders, actions the policy blocked (✕), owner
-  changes and faults as dashed lines, the kill switch as a red band. Hover for the text, click to pin.
-- Tabs: **grader checks**, **policy decisions** (read from the agent's own trace: tier, rule, model,
-  cost per step), the **world log**, every **message** with its tier, registry version, claims and
-  discount approval, and the rubric rows.
+The page on 7410 uses the same look as the Sim Hours page on 7400 (it reads that page's stylesheet
+and theme from `src/page.html`): a sidebar with five views.
+
+- **Overview:** cases passing pass^k, runs graded, average score and model spend; the case table
+  (one dot per run, click a case); and how a case is judged in four lines, with the row weights.
+- **Cases:** pick a case to see each check of a run in plain words: what is checked, what a pass
+  needs, and what the grader saw. Open that run's timeline from there.
+- **Run:** score, checks passed, counts and model cost; the swimlane **timeline** in virtual time
+  (one lane per person, the owner and the system; hover for the text, click to pin); tabs for the
+  checks, the agent's own decisions (tier, rule, model, cost), the world log, messages and the debrief.
+- **Cost & PnL:** every model step from the agent's trace (agent, model, tokens in and out, cost),
+  totals by agent and by model, fallbacks from 120B to 20B and steps held after Groq failed; the
+  profit and loss: pilots booked at the price the agent recorded, minus model cost. The delivery
+  harness's own cost isn't recorded, so it shows as unknown. Nothing is estimated.
+- **Setup:** agent command and folder, runs per case, the relay key for an agent you start yourself,
+  and the activity log.
 
 Each run is saved under `runs/<run id>/`: `timeline.json`, `grade.json`, `debrief.md`, `agent.log`
 and the agent's `agent-data/` (its traces, checkpoints and memory). pass^k results:

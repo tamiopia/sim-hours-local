@@ -81,7 +81,9 @@ export class OpApp {
     if (!existsSync(dir)) return [];
     return readdirSync(dir).filter((d) => d.startsWith("op-") && existsSync(`${dir}/${d}/grade.json`)).sort().reverse().slice(0, 200).map((d) => {
       const g = JSON.parse(readFileSync(`${dir}/${d}/grade.json`, "utf8"));
-      return { run_id: d, pass: g.pass, score: g.score, messages: g.messages };
+      const cas = this.cases.find((c) => d.startsWith("op-" + c.id + "-"));
+      return { run_id: d, case: cas?.id ?? null, pass: g.pass, score: g.score, messages: g.messages, cost_usd: g.model_cost_usd ?? g.cost_usd ?? null,
+        revenue_usd: g.pnl?.revenue_usd ?? null, failed: (g.checks ?? []).filter((c) => !c.ok).length };
     });
   }
 
@@ -156,7 +158,7 @@ export class OpApp {
         if (path === "/health") return send(res, 200, { ok: true });
         if (path === "/" || path.startsWith("/ui/")) {
           if (!localHost(req)) return send(res, 403, { error: "open the page as http://127.0.0.1:<port>/" });
-          if (path === "/") { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(PAGE); }
+          if (path === "/") { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(PAGE()); }
           if (req.method === "POST") {
             if (req.headers["x-sim-ui"] !== "1") return send(res, 403, { error: "page actions only from the local page" });
             return send(res, 200, await this.uiAction(path.slice(4), JSON.parse((await readBody(req)) || "{}")));
