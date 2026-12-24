@@ -335,7 +335,8 @@ export class OperatorRun {
     const fallbacks = (this.trace ?? []).filter((t) => t.node === "model_fallback").map((t) => ({ at: t.vnow, agent: t.agent, from: t.from_model, to: t.to_model, why: (t.why ?? [])[0] }));
     const group = (k) => { const o = {}; for (const c of calls) { const g = (o[c[k]] ??= { calls: 0, tokens_in: 0, tokens_out: 0, cost_usd: 0 }); g.calls++; g.tokens_in += c.tokens_in; g.tokens_out += c.tokens_out; g.cost_usd = +(g.cost_usd + c.cost_usd).toFixed(6); } return o; };
     const total = +calls.reduce((a, c) => a + c.cost_usd, 0).toFixed(6);
-    return { calls, by_agent: group("agent"), by_model: group("model"), total_usd: this.trace?.length ? total : null, held, fallbacks,
+    const repaired = (this.trace ?? []).filter((t) => t.node === "model_answer_repaired").map((t) => ({ at: t.vnow, agent: t.agent, model: t.model, via: t.via, fixes: (t.fixes ?? []).join("; ") || "used as written" }));
+    return { calls, by_agent: group("agent"), by_model: group("model"), total_usd: this.trace?.length ? total : null, held, fallbacks, repaired,
       reported_by_agent_usd: this.finalStatus?.model_cost_usd ?? null };
   }
 

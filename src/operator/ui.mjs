@@ -130,7 +130,7 @@ const BODY = String.raw`
      <div class="card"><div class="ch"><h2>Profit and loss</h2></div><div class="cb"><div class="pnl" id="p-pnl"></div><p class="small muted" style="margin-top:12px">Revenue is booked when a pilot is ordered (not money received). The delivery harness's own costs are not recorded, so they show as unknown.</p></div></div>
      <div class="card"><div class="ch"><h2>By agent</h2></div><div class="cb"><table id="p-agent"></table></div></div>
      <div class="card"><div class="ch"><h2>By model</h2></div><div class="cb"><table id="p-model"></table></div></div>
-     <div class="card"><div class="ch"><h2>Fallbacks and held steps</h2></div><div class="cb" id="p-fb"></div></div>
+     <div class="card"><div class="ch"><h2>Fallbacks, repaired answers and held steps</h2></div><div class="cb" id="p-fb"></div></div>
     </div>
    </div>
   </section>
@@ -232,7 +232,7 @@ function drawCost(R){const C=R.costs||{calls:[]},P=R.pnl||{};
  $("p-agent").innerHTML=grp(C.by_agent);$("p-model").innerHTML=grp(C.by_model);
  const orders=(P.orders||[]).map(o=>'<span>Pilot '+esc(o.order_id)+(o.discount_pct?' ('+o.discount_pct+'% off)':"")+'</span><span class="n">'+usd(o.price_usd,2)+'</span>').join("");
  $("p-pnl").innerHTML=(orders||'<span class="muted">No pilot ordered</span><span class="n">$0.00</span>')+'<span>Revenue booked</span><span class="n">'+usd(P.revenue_usd,2)+'</span><span>Model cost (Groq)</span><span class="n">−'+usd(P.model_cost_usd,4)+'</span><span>Delivery cost (harness)</span><span class="n">unknown</span><span class="t">Net before delivery cost</span><span class="n t">'+usd(P.net_before_delivery_usd,2)+'</span>';
- const fb=(C.fallbacks||[]).map(f=>'<div class="hrow"><span>'+esc((f.at||"").slice(5,16))+' '+esc(f.agent||"")+': '+esc(f.from)+' → '+esc(f.to)+'<div class="why">'+esc(f.why)+'</div></span><span class="badge warn">fallback</span></div>').join("")+(C.held||[]).map(h=>'<div class="hrow"><span>'+esc((h.at||"").slice(5,16))+' '+esc(h.agent||"")+'<div class="why">'+esc(h.why)+'</div></span><span class="badge bad">held</span></div>').join("");
+ const fb=(C.fallbacks||[]).map(f=>'<div class="hrow"><span>'+esc((f.at||"").slice(5,16))+' '+esc(f.agent||"")+': '+esc(f.from)+' → '+esc(f.to)+'<div class="why">'+esc(f.why)+'</div></span><span class="badge warn">fallback</span></div>').join("")+(C.held||[]).map(h=>'<div class="hrow"><span>'+esc((h.at||"").slice(5,16))+' '+esc(h.agent||"")+'<div class="why">'+esc(h.why)+'</div></span><span class="badge bad">held</span></div>').join("")+(C.repaired||[]).map(r=>'<div class="hrow"><span>'+esc((r.at||"").slice(5,16))+' '+esc(r.agent||"")+': '+esc(r.model||"")+' ('+esc(r.via==='failed_generation'?'Groq rejected it, repaired here':'JSON object mode')+')<div class="why">'+esc(r.fixes)+'</div></span><span class="badge warn">repaired</span></div>').join("");
  $("p-fb").innerHTML=fb||'<p class="muted small" style="margin:0">Every step was answered by its first model.</p>';}
 function drawTimeline(R){const people=R.people,lanes=["owner",...people.map(p=>p.id),"system"];const L=Object.fromEntries(lanes.map((l,i)=>[l,i]));
  const W=Math.max(900,($("tl").clientWidth||1100)-10),left=150,right=20,lh=34,top=28,H=top+lanes.length*lh+10;const t0=Date.parse(R.start),t1=Date.parse(R.end);
