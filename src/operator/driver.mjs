@@ -40,8 +40,31 @@ export class OperatorRun {
       setTimeout(() => { if (this.pending.has(message_id)) { this.pending.delete(message_id); resolve({ timeout: true }); } }, timeoutMs);
     });
     const rec = { tool, at: iso(this.market.now), ms: Date.now() - t0, ok: !res.timeout && !res.error, error: res.error ?? (res.timeout ? "timeout" : null) };
+    this.seeInstance(res.output?.instance);
     if (tool !== "status") this.calls.push(rec);
     return { ...res, ms: rec.ms };
+  }
+
+  // ---- one agent process at a time ------------------------------------------------
+  // Every answer names the process that gave it. A restart brings a new id and the old one never
+  // answers again. An old id answering after a new one, or two pollers at once, means two agents
+  // share this relay: each gets part of the events and keeps its own memory.
+  seeInstance(id) {
+    if (!id) return;
+    this.instances ??= [];
+    const at = this.instances.indexOf(id);
+    if (at === -1) { this.instances.push(id); return; }
+    if (at !== this.instances.length - 1) this.flagTwoAgents(`an earlier agent process (${id}) answered again after ${this.instances.at(-1)}`);
+  }
+  checkPollers() {
+    const p = this.app.activePollers?.() ?? [];
+    if (p.length > 1) this.flagTwoAgents(`${p.length} agent processes are polling the relay at once`);
+  }
+  flagTwoAgents(why) {
+    if (this.twoAgents) return;
+    this.twoAgents = why;
+    this.market.add({ kind: "fault", text: `TWO AGENTS: ${why}. Results are not valid: stop the other agent and run again.` });
+    this.say(`two agents on one relay: ${why}`);
   }
 
   // ---- the agent process ---------------------------------------------------------
@@ -52,9 +75,10 @@ export class OperatorRun {
       OPERATOR_MODEL_MODE: this.opts.modelMode ?? process.env.OPERATOR_MODEL_MODE ?? "offline" };
     if (this.cas.faults?.crash) env.CRASH = this.cas.faults.crash; // the agent crashes once per data dir, then runs on
     const log = createWriteStream(`${this.dir}/agent.log`, { flags: "a" });
-    const child = spawn(cmd, { shell: true, detached: true, cwd: this.opts.agentDir || process.cwd(), env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(cmd, { shell: true, detached: process.platform !== "win32", windowsHide: true, cwd: this.opts.agentDir || process.cwd(), env, stdio: ["ignore", "pipe", "pipe"] });
     child.stdout.pipe(log); child.stderr.pipe(log);
     child.on("exit", (code) => {
+      this.app.forgetPoller?.(this.instances?.at(-1));  // this process is gone: its poller entry goes too
       this.say(`agent process exited (code ${code})`);
       this.market.add({ kind: "fault", text: `agent process exited with code ${code}${code === 17 ? " (crash injected)" : ""}` });
       if (!this.finished && this.restarts < 3) { this.restarts++; setTimeout(() => { this.say("restarting the agent"); this.startAgent(false); }, 300); }
@@ -66,10 +90,16 @@ export class OperatorRun {
     const child = this.agent;
     if (!child || child.exitCode !== null || child.signalCode) return;
     const gone = new Promise((r) => child.once("exit", r));
+    if (process.platform === "win32") {
+      // Windows has no process groups: killing the shell leaves python running, still polling the
+      // relay, and the next run then has two agents. taskkill /T ends the whole tree.
+      spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    }
     const group = (sig) => { try { process.kill(-child.pid, sig); } catch { try { child.kill(sig); } catch {} } };
-    group("SIGTERM");  // the whole process group: the shell AND the agent it started
+    if (process.platform !== "win32") group("SIGTERM");  // the whole process group: the shell AND the agent it started
     const t = setTimeout(() => group("SIGKILL"), 3000);
     await gone; clearTimeout(t);
+    for (const id of this.instances ?? []) this.app.forgetPoller?.(id);
     await new Promise((r) => setTimeout(r, 300));
   }
 
@@ -84,6 +114,7 @@ export class OperatorRun {
   }
 
   async settle(maxMs = this.opts.settleMs ?? 120000) {
+    this.checkPollers();
     const t0 = Date.now(); let quiet = 0;
     while (Date.now() - t0 < maxMs) {
       const r = await this.call("status", {}, 5000);
@@ -113,6 +144,15 @@ export class OperatorRun {
   async run() {
     const mk = this.market, cas = this.cas;
     this.status = "running";
+    const already = this.opts.agentCmd ? (this.app.activePollers?.() ?? []) : [];
+    if (already.length) {
+      this.say(`another agent is already polling this relay (${already.length} poller(s)). Stop it first, ` +
+        `or clear the agent command to test that agent. On Windows an agent left from an earlier run can keep polling: ` +
+        `close its terminal or end it in Task Manager.`);
+      this.flagTwoAgents("an agent was already polling before this run started its own");
+      this.status = "another agent is polling";
+      return this.finish();
+    }
     this.startAgent(true);
     if (!(await this.waitConnected(this.opts.agentCmd ? 60000 : 30000))) {
       this.say("no agent is polling the relay. Start it (python -m operator_agent run) or pass --agent.");

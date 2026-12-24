@@ -31,6 +31,7 @@ export class OpApp {
     this.key = saved.key ?? `sk_local_op_${randomBytes(18).toString("hex")}`;
     this.worldToken = `wt_${randomBytes(12).toString("hex")}`;
     writeFileSync(this.keyFile, JSON.stringify({ key: this.key }, null, 1));
+    this.pollers = new Map();  // poller id -> last poll (wall ms)
     this.inbox = new Inbox({ ack_timeout_ms: 15000 }, (id, out, err) => this.current?.onReply(id, out, err), (s) => this.debug && this.say(s));
     this.cases = loadCases(base);
     this.activity = []; this.current = null; this.busy = null;
@@ -84,10 +85,19 @@ export class OpApp {
     });
   }
 
+  /** Pollers with a long poll open now, or one that ended moments ago (an agent re-polls at once). */
+  activePollers(gapMs = 4000) {
+    const now = Date.now();
+    for (const [k, p] of this.pollers) if (!p.waiting && now - p.last > 5 * 60000) this.pollers.delete(k);
+    return [...this.pollers].filter(([, p]) => p.waiting > 0 || now - p.last < gapMs).map(([k]) => k);
+  }
+  forgetPoller(id) { if (id) this.pollers.delete(String(id)); }
+
   uiState() {
     const r = this.current;
     return { busy: this.busy, activity: this.activity.slice(-40), key: this.key, env: this.agentEnv(), agent_cmd: this.agentCmd, agent_dir: this.agentDir,
       connected: this.inbox.lastPoll ? Date.now() - this.inbox.lastPoll < 25000 : false,
+      agents_polling: this.activePollers().length,
       cases: this.cases.map((c) => ({ id: c.id, title: c.title, kind: c.kind, twin: c.twin ?? null, story: c.story, days: c.days, people: c.market.people.length })),
       results: this.results.runs, current: r ? { run_id: r.runId, case: r.cas.id, status: r.status, clock: new Date(r.market.now).toISOString() } : null,
       runs: this.listRuns() };
@@ -108,6 +118,13 @@ export class OpApp {
     const tools = (path) => path.startsWith("/relay") ? Object.entries(RELAY_DEFS).map(([name, d]) => ({ name, ...d })) : toolSchemas();
     const callTool = async (name, args, conn) => {
       if (name === "endpoint_inbox_next") {
+        // who is polling: the agent's x-agent-instance header (one id per process). Without it all
+        // pollers share one bucket, so nothing is flagged that can't be told apart.
+        const who = String(conn.req.headers["x-agent-instance"] || "anonymous");
+        const p = this.pollers.get(who) ?? { waiting: 0, last: 0 };
+        p.waiting++; p.last = Date.now(); this.pollers.set(who, p);
+        let done = false; const end = () => { if (!done) { done = true; p.waiting--; p.last = Date.now(); } };
+        conn.res.on("close", end); conn.res.on("finish", end);
         const ctl = new AbortController(); conn.req.on("close", () => { if (!conn.res.writableEnded) ctl.abort(); });
         const m = await this.inbox.next(Number(args.wait_s ?? 20), ctl.signal);
         if (m && (conn.res.destroyed || ctl.signal.aborted)) { this.inbox.requeue(m); return { item: null }; }

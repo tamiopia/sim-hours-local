@@ -76,7 +76,7 @@ function runCase(id){post("run",{...opts(),case:id}).then(r=>!r.ok&&alert(r.erro
 function caseCard(c,res){const dots=(res?.runs??[]).map(r=>'<span class="dot '+(r.pass?"p":"f")+'" title="'+esc(r.run_id)+'"></span>').join("");
  const st=res?(res.pass_k?'<span class="ok">pass^'+res.k+'</span>':'<span class="bad">'+res.passes+' of '+res.k+' passed</span>'):'<span class="muted">not run</span>';
  return '<div class="case"><div><b>'+esc(c.title)+'</b><span class="tag">'+esc(c.kind)+'</span></div><button class="ghost" onclick="runCase(\''+c.id+'\')" '+(S.busy?"disabled":"")+'>Run</button><div class="st">'+st+' <span class="dots">'+dots+'</span> · '+c.people+' people · '+c.days+' days</div></div>';}
-function render(){const s=S;$("conn").textContent=s.connected?"agent polling":"agent not polling";$("conn").className="pill "+(s.connected?"ok":"warn");
+function render(){const s=S;$("conn").textContent=s.agents_polling>1?s.agents_polling+" agents polling: stop the extra one":s.connected?"agent polling":"agent not polling";$("conn").className="pill "+(s.agents_polling>1?"warn":s.connected?"ok":"warn");
  $("busy").textContent=s.busy?("running "+s.busy):"idle";$("busy").className="pill "+(s.busy?"warn":"");$("clock").textContent=s.current?("virtual "+s.current.clock.slice(0,16).replace("T"," ")+" · "+s.current.status):"";
  $("relay").textContent=s.env.SIMHOURS_RELAY_MCP_URL;$("key").innerHTML=Object.entries(s.env).map(([k,v])=>k+"="+esc(v)).join("<br>");
  if(!$("cmd").value&&s.agent_cmd)$("cmd").value=s.agent_cmd;if(!$("dir").value&&s.agent_dir)$("dir").value=s.agent_dir;

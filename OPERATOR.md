@@ -25,6 +25,12 @@ Flags: `--port 7410`, `--model-mode offline|auto|live` (passed to the agent as `
 When given an agent command, the test bed starts the agent for each run with its own data folder
 (`runs/<run id>/agent-data`) and restarts it when it dies; that is how the crash faults work.
 
+One agent per relay. Every answer from the agent names its process (`instance`), and it sends the
+same id as the `x-agent-instance` header on each poll. When given an agent command, the test bed
+won't start one while another agent is already polling, and any run where two processes answer
+fails the `one-agent-process` check with a TWO AGENTS fault on the timeline. On Windows the agent is
+ended with `taskkill /T`, so no python process is left polling after a run.
+
 ## The world (tools on `/solve/mcp`)
 
 | Tool | What it records for grading |
