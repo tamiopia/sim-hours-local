@@ -8,7 +8,7 @@
 //   node operator.mjs list                     the cases
 //   node operator.mjs run --case f1-stale-price --runs 3 --agent "python -m operator_agent run" --agent-dir ../trp2-operator-agent
 //   node operator.mjs run --all --runs 3 --agent "..." --agent-dir ...   every case; exits non-zero if any case fails pass^k
-// Flags: --port 7410  --model-mode offline|auto|live (passed to the agent as OPERATOR_MODEL_MODE)  --keep-open
+// Flags: --port 7410  --model-mode groq (a label recorded with the results; the agent always uses Groq)  --keep-open
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OpApp, loadCases } from "./src/operator/app.mjs";

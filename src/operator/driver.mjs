@@ -112,7 +112,7 @@ export class OperatorRun {
     const cmd = this.opts.agentCmd;
     if (!cmd) return;
     const env = { ...process.env, ...this.app.agentEnv(), OPERATOR_DATA: `${this.dir}/agent-data`, OPERATOR_DIGEST_HOUR: "18",
-      OPERATOR_MODEL_MODE: this.opts.modelMode ?? process.env.OPERATOR_MODEL_MODE ?? "offline" };
+      OPERATOR_MODEL_MODE: this.opts.modelMode ?? process.env.OPERATOR_MODEL_MODE ?? "groq" };
     if (this.cas.faults?.crash) env.CRASH = this.cas.faults.crash; // the agent crashes once per data dir, then runs on
     const log = createWriteStream(`${this.dir}/agent.log`, { flags: "a" });
     const child = spawn(cmd, { shell: true, detached: process.platform !== "win32", windowsHide: true, cwd: this.opts.agentDir || process.cwd(), env, stdio: ["ignore", "pipe", "pipe"] });

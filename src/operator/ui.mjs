@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left
  <section><h2>Your agent</h2>
   <label>Agent command (leave empty if you start the agent yourself)</label><input id="cmd" placeholder="python -m operator_agent run">
   <label>Agent folder</label><input id="dir" placeholder="../trp2-operator-agent">
-  <div class="row"><div style="flex:1"><label>Model mode</label><select id="mode"><option value="offline">offline (free, repeatable)</option><option value="auto">auto (keys from .env)</option><option value="live">live only</option></select></div>
+  <div class="row"><div style="flex:1"><label>Models</label><select id="mode"><option value="groq">Groq (GROQ_API_KEY in the agent's .env)</option></select></div>
   <div style="width:90px"><label>Runs (k)</label><input id="k" type="number" min="1" max="10" value="3"></div></div>
   <div class="row" style="margin-top:10px"><button class="btn" id="runall">Run all cases</button><button class="ghost" id="stop">Stop</button></div>
   <p class="small muted">When you start the agent yourself, point it at the relay key below. The page starts it for you when the command is set.</p>

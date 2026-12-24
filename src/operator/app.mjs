@@ -62,7 +62,7 @@ export class OpApp {
     }
     const row = { case: cas.id, title: cas.title, kind: cas.kind, twin: cas.twin ?? null, k: runs, pass_k: outcomes.every((o) => o.pass),
       passes: outcomes.filter((o) => o.pass).length, runs: outcomes, at: new Date().toISOString(),
-      agent: this.current?.describe ? `${this.current.describe.name} ${this.current.describe.version}` : null, model_mode: modelMode ?? process.env.OPERATOR_MODEL_MODE ?? "offline" };
+      agent: this.current?.describe ? `${this.current.describe.name} ${this.current.describe.version}` : null, model_mode: modelMode ?? process.env.OPERATOR_MODEL_MODE ?? "groq" };
     this.results.runs = this.results.runs.filter((r) => r.case !== cas.id).concat(row);
     mkdirSync(`${this.base}/runs`, { recursive: true });
     writeFileSync(`${this.base}/runs/operator-results.json`, JSON.stringify(this.results, null, 1));

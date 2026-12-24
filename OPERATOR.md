@@ -20,7 +20,7 @@ node test/operator-grader.test.mjs         # the grader fails bad behaviour (7 c
 node test/operator-page.test.mjs           # the page renders a finished run (needs one run in runs/)
 ```
 
-Flags: `--port 7410`, `--model-mode offline|auto|live` (passed to the agent as `OPERATOR_MODEL_MODE`),
+Flags: `--port 7410`, `--model-mode groq` (a label kept with the results; the agent makes every decision with Groq and needs `GROQ_API_KEY` in its own `.env`),
 `--keep-open`. The relay URL and the local key are written to `.env.operator.local` when it starts.
 When given an agent command, the test bed starts the agent for each run with its own data folder
 (`runs/<run id>/agent-data`) and restarts it when it dies; that is how the crash faults work.
