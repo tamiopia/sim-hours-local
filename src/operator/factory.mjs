@@ -28,6 +28,8 @@ export class FactoryBridge {
     }
     // the factory's own relay log (every hand-off, ack and reply) stays in its run folder; the console gets the rest
     this.app.say = (s) => { if (!/^\s*[→✓]/.test(s)) this.say(`[factory] ${s}`); };
+    // your harness polls the factory's relay (as in Week 2): relay mode, whatever an earlier node sim.mjs session saved
+    this.app.reg.mode = "relay"; this.app.save();
     return this;
   }
   get host() { return this.app?.host; }

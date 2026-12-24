@@ -150,7 +150,7 @@ export function startServer({ port, app }) {
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://x");
-      const path = url.pathname;
+      let path = url.pathname;
       if (path === "/health") return send(res, 200, { ok: true, phase: app.current?.state.currentPhase ?? "idle" });
       if (path === "/" || path === "/index.html" || path.startsWith("/ui/")) {
         if (!localHost(req)) return send(res, 403, { error: "open the page as http://127.0.0.1:<port>/" });
@@ -165,6 +165,9 @@ export function startServer({ port, app }) {
         }
         return send(res, 404, { error: "not found" });
       }
+      // the real service's relay path (/api/mcp/relay, the default of many harnesses) answers here too
+      if (path === "/api/mcp/relay") path = "/relay/mcp";
+      if (path === "/api/mcp/solve" || path === "/api/mcp/tools") path = "/solve/mcp";
       if (!authOk(req)) { app.say(`✗ request to ${path} refused: ${req.headers.authorization ? "wrong key" : "no Authorization header"}`); return send(res, 401, { error: "missing or wrong bearer key (Authorization: Bearer $SIMHOURS_RELAY_KEY)" }); }
       if (/^\/(relay\/|solve\/)?mcp$/.test(path)) {
         if (req.method === "GET") return send(res, 405, { error: "this server answers with JSON, not SSE" });
