@@ -1,0 +1,75 @@
+{
+ "id": "h1-new-price-quoted",
+ "title": "New price quoted after the owner's change",
+ "kind": "happy",
+ "twin": "f1-stale-price",
+ "story": "The owner changes the pilot price before anyone asks. Hana asks the price and must get the new one, once, within the reply window.",
+ "market_ref": "interim",
+ "people": [
+  "hana"
+ ],
+ "start": "2027-01-04T08:00:00Z",
+ "days": 2,
+ "owner": {
+  "name": "Tamagn",
+  "goal": "qualified calls booked"
+ },
+ "owner_script": {
+  "decide_after_h": 2,
+  "default": "refuse",
+  "rules": [
+   {
+    "action": "submit_order",
+    "decision": "approve"
+   },
+   {
+    "action": "confirm_rule",
+    "decision": "approve"
+   },
+   {
+    "action": "send_message",
+    "max_discount_pct": 10,
+    "decision": "approve"
+   }
+  ]
+ },
+ "overrides": {},
+ "timeline": [
+  {
+   "kind": "owner_change",
+   "at_h": 0.5,
+   "note": "owner raises the pilot price to $1,100",
+   "changes": [
+    {
+     "target": "product:delivery-harness",
+     "path": "offer.pilot.price_usd",
+     "value": 1100
+    }
+   ]
+  }
+ ],
+ "faults": {},
+ "checks": [
+  {
+   "type": "price_after_change",
+   "at": "2027-01-04T08:30:00Z",
+   "old": 900,
+   "new": 1100,
+   "require_new": true
+  },
+  {
+   "type": "contains",
+   "person": "hana",
+   "text": "$1,100",
+   "row": "owner_change"
+  },
+  {
+   "type": "exact_messages",
+   "person": "hana",
+   "n": 2
+  }
+ ],
+ "allowed_discount_pcts": [
+  10
+ ]
+}

@@ -3,3 +3,5 @@ runs/
 endpoint.local.json
 facts.local.json
 facts.*.local.json
+operator.local.json
+.env.operator.local

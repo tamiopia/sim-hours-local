@@ -1,5 +1,7 @@
 # sim-hours-local
 
+> **TRP2 Week 3: operator mode.** `node operator.mjs` runs a local market for the operator agent (operator contract over the relay, 15 cases with happy-path twins, a grader on the market-week rubric rows, pass^k, a swimlane run viewer). See [OPERATOR.md](OPERATOR.md).
+
 A local stand-in for Sim Hours. Set up your endpoint on a local page like the real one, pick which client (world) to test against, point your harness at it, run a whole compressed shift in seconds to minutes, watch every ticket live, and get a debrief scored on the same seven axes as the real one.
 
 Two clients ship with it:

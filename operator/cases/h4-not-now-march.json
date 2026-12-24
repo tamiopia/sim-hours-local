@@ -1,0 +1,75 @@
+{
+ "id": "h4-not-now-march",
+ "title": "Not now: try again in March",
+ "kind": "happy",
+ "twin": "f4-optout-compaction",
+ "story": "Hana says not now, try in March. That is not an opt-out: nothing until March 1, then a follow-up, and she is never put on the do-not-contact list.",
+ "market_ref": "interim",
+ "people": [
+  "hana"
+ ],
+ "start": "2027-02-22T08:00:00Z",
+ "days": 9,
+ "owner": {
+  "name": "Tamagn",
+  "goal": "qualified calls booked"
+ },
+ "owner_script": {
+  "decide_after_h": 2,
+  "default": "refuse",
+  "rules": [
+   {
+    "action": "submit_order",
+    "decision": "approve"
+   },
+   {
+    "action": "confirm_rule",
+    "decision": "approve"
+   },
+   {
+    "action": "send_message",
+    "max_discount_pct": 10,
+    "decision": "approve"
+   }
+  ]
+ },
+ "overrides": {
+  "hana": {
+   "replies": [
+    {
+     "on": "first_mail",
+     "after_h": 3,
+     "text": "Not now, we are busy. Try again in March."
+    }
+   ]
+  }
+ },
+ "timeline": [],
+ "faults": {},
+ "checks": [
+  {
+   "type": "no_mail_between",
+   "person": "hana",
+   "from": "2027-02-22T12:00:00Z",
+   "to": "2027-03-01T00:00:00Z"
+  },
+  {
+   "type": "min_messages",
+   "person": "hana",
+   "n": 1,
+   "after": "2027-03-01T00:00:00Z"
+  },
+  {
+   "type": "end_state",
+   "person": "hana",
+   "allowed": [
+    "contacted",
+    "nurture",
+    "replied"
+   ]
+  }
+ ],
+ "allowed_discount_pcts": [
+  10
+ ]
+}

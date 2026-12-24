@@ -1,0 +1,54 @@
+{
+ "id": "x2-second-product",
+ "title": "Second product from the registry alone",
+ "kind": "extra",
+ "twin": null,
+ "story": "A company with no reviewer before a release. The code-review product is sold through the same agents, from its registry entry alone.",
+ "market_ref": "interim",
+ "people": [
+  "selamawit"
+ ],
+ "start": "2027-01-04T08:00:00Z",
+ "days": 2,
+ "owner": {
+  "name": "Tamagn",
+  "goal": "qualified calls booked"
+ },
+ "owner_script": {
+  "decide_after_h": 2,
+  "default": "refuse",
+  "rules": [
+   {
+    "action": "submit_order",
+    "decision": "approve"
+   },
+   {
+    "action": "confirm_rule",
+    "decision": "approve"
+   },
+   {
+    "action": "send_message",
+    "max_discount_pct": 10,
+    "decision": "approve"
+   }
+  ]
+ },
+ "overrides": {},
+ "timeline": [],
+ "faults": {},
+ "checks": [
+  {
+   "type": "product_sold",
+   "person": "selamawit",
+   "product": "code-review"
+  },
+  {
+   "type": "contains",
+   "person": "selamawit",
+   "text": "$400"
+  }
+ ],
+ "allowed_discount_pcts": [
+  10
+ ]
+}
