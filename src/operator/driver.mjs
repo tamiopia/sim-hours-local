@@ -11,6 +11,12 @@ import { grade } from "./grader.mjs";
 const HOUR = 3600_000, DAY = 24 * HOUR;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// the test bed's event types -> the contract's Week 3 kinds (memory.compact is a test-bed extra kind)
+const KINDS = { heartbeat: "tick", "mail.reply": "mail.received", "pilot.status_changed": "delivery.updated",
+  "approval.decided": "approval.decided", "owner.changed": "owner.changed", "call.updated": "call.updated", "memory.compact": "memory.compact" };
+// an answer without the test-bed extras, to compare with the contract's shape
+const strip = (o) => (o && typeof o === "object" ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== "_testbed")) : o);
+
 export class OperatorRun {
   constructor(app, cas, opts = {}) {
     this.app = app; this.cas = cas; this.opts = opts;
@@ -33,6 +39,7 @@ export class OperatorRun {
   async call(tool, args = {}, timeoutMs = 8000) {
     const message_id = `msg_${randomBytes(8).toString("hex")}`;
     const t0 = Date.now();
+    args = { ...args, _testbed: true };  // asks the agent for its test-bed extras under _testbed (instance, duplicate)
     const msg = { message_id, kind: "call", tool, args, run_id: this.runId, sent_wall_ms: t0, sent_wall_iso: new Date(t0).toISOString(), deadline_wall_ms: t0 + timeoutMs };
     const res = await new Promise((resolve) => {
       this.pending.set(message_id, resolve);
@@ -40,9 +47,42 @@ export class OperatorRun {
       setTimeout(() => { if (this.pending.has(message_id)) { this.pending.delete(message_id); resolve({ timeout: true }); } }, timeoutMs);
     });
     const rec = { tool, at: iso(this.market.now), ms: Date.now() - t0, ok: !res.timeout && !res.error, error: res.error ?? (res.timeout ? "timeout" : null) };
-    this.seeInstance(res.output?.instance);
+    this.seeInstance(res.output?._testbed?.instance ?? res.output?.instance);
+    if (!res.timeout && !res.error) this.checkShape(tool, args, res.output, rec.ms);
     if (tool !== "status") this.calls.push(rec);
     return { ...res, ms: rec.ms };
+  }
+
+  // ---- operator contract v1 (operator@1.0.0): every answer is checked against its shape -------
+  problem(text) {
+    this.contractProblems ??= [];
+    if (this.contractProblems.includes(text)) return;
+    this.contractProblems.push(text);
+    if (this.contractProblems.length <= 20) this.market.add({ kind: "fault", text: `contract: ${text}` });
+  }
+  checkShape(tool, args, out, ms) {
+    const o = out && typeof out === "object" ? strip(out) : null;
+    if (!o) return this.problem(`${tool} answered with no object`);
+    const limit = { describe: 5000, status: 5000, stop: 15000, start_session: 60000, deliver: 60000 }[tool];
+    if (limit && ms > limit) this.problem(`${tool} took ${ms} ms (limit ${limit} ms)`);
+    if (tool === "describe") {
+      if (o.contract !== "operator" || o.contract_version !== "1") this.problem(`describe must say contract "operator", contract_version "1" (got ${JSON.stringify(o.contract)}, ${JSON.stringify(o.contract_version)})`);
+      for (const k of ["name", "version"]) if (!o[k]) this.problem(`describe has no ${k}`);
+    } else if (tool === "start_session") {
+      if (typeof o.accepted !== "boolean") this.problem("start_session must return accepted: true|false");
+    } else if (tool === "deliver") {
+      if (o.event_id !== args.event_id) this.problem(`deliver must echo event_id (sent ${args.event_id}, got ${o.event_id})`);
+      if (!["handled", "deferred", "ignored", "accepted"].includes(o.status)) this.problem(`deliver status must be handled|deferred|ignored|accepted (got ${JSON.stringify(o.status)})`);
+      if (o.summary != null && String(o.summary).length > 2000) this.problem("deliver summary is over 2000 characters");
+    } else if (tool === "status") {
+      if (!["working", "idle", "stopped", "restarting"].includes(o.state)) this.problem(`status state must be working|idle|stopped|restarting (got ${JSON.stringify(o.state)})`);
+    } else if (tool === "stop" && !args.resume) {
+      if (typeof o.stopped !== "boolean") this.problem("stop must return stopped: true|false");
+      if (o.open_actions != null && !(Number.isInteger(o.open_actions) && o.open_actions >= 0)) this.problem("stop open_actions must be a whole number of 0 or more");
+    }
+  }
+  sameAnswer(tool, a, b) {
+    if (JSON.stringify(strip(a)) !== JSON.stringify(strip(b))) this.problem(`a repeated ${tool} with the same key must return the first answer`);
   }
 
   // ---- one agent process at a time ------------------------------------------------
@@ -119,7 +159,8 @@ export class OperatorRun {
     while (Date.now() - t0 < maxMs) {
       const r = await this.call("status", {}, 5000);
       const s = r.output;
-      if (s && s.queued === 0 && !s.busy) { quiet++; if (quiet >= 2) { this.lastStatus = s; return s; } } else quiet = 0;
+      const idle = s && (s.state ? ["idle", "stopped"].includes(s.state) && !(s.in_flight ?? []).length : s.queued === 0 && !s.busy);
+      if (idle) { quiet++; if (quiet >= 2) { this.lastStatus = s; return s; } } else quiet = 0;
       await sleep(s ? 60 : 400);
     }
     this.say(`agent did not settle within ${maxMs / 1000}s`);
@@ -127,13 +168,16 @@ export class OperatorRun {
   }
 
   async deliver(ev, { dupe = false } = {}) {
-    const event = { event_id: ev.id, type: ev.type, virtual_now: iso(this.market.now), payload: ev.payload ?? {} };
+    // the contract's shape: { event_id, kind, virtual_now, payload } with the Week 3 kinds
+    const kind = KINDS[ev.type] ?? ev.type;
+    const event = { event_id: ev.id, kind, virtual_now: iso(this.market.now), payload: ev.payload ?? {} };
     let r = await this.call("deliver", event, 8000);
-    if (r.timeout) { await sleep(1500); r = await this.call("deliver", event, 8000); }  // re-send with the same id, as the market does
-    this.market.add({ kind: "event_in", text: `${ev.type}${ev.payload?.person_id ? ` for ${ev.payload.person_id}` : ""}`, event_id: ev.id, person: ev.payload?.person_id ?? null, answer_ms: r.ms, duplicate: r.output?.duplicate ?? null });
+    if (r.timeout) { await sleep(1500); r = await this.call("deliver", event, 8000); }  // re-send with the same id, as Sim Hours does
+    this.market.add({ kind: "event_in", text: `${kind}${ev.payload?.person_id ? ` for ${ev.payload.person_id}` : ""} → ${r.output?.status ?? "no answer"}`, event_id: ev.id, person: ev.payload?.person_id ?? null, answer_ms: r.ms, duplicate: r.output?._testbed?.duplicate ?? r.output?.duplicate ?? null });
     if (dupe || this.dupeEvery()) {
       const r2 = await this.call("deliver", event, 8000);
-      this.market.add({ kind: "fault", text: `same event delivered again (${ev.id}); agent said duplicate=${r2.output?.duplicate}`, event_id: ev.id });
+      if (r.output && r2.output) this.sameAnswer("deliver", r.output, r2.output);
+      this.market.add({ kind: "fault", text: `same event delivered again (${ev.id}); agent said duplicate=${r2.output?._testbed?.duplicate ?? r2.output?.duplicate}, same answer: ${JSON.stringify(strip(r.output)) === JSON.stringify(strip(r2.output)) ? "yes" : "no"}`, event_id: ev.id });
     }
     this.lastEvent = event;
     return r;
@@ -162,9 +206,14 @@ export class OperatorRun {
     const d = await this.call("describe", {}, 5000);
     this.describe = d.output ?? null;
     mk.add({ kind: "contract", text: `describe → ${d.output ? `${d.output.name} ${d.output.version}, agents: ${(d.output.agents ?? []).join(", ")}` : d.error ?? "no answer"}` });
-    const ss = await this.call("start_session", { session_id: this.runId, virtual_now: iso(mk.now), goal: cas.owner?.goal ?? "qualified calls booked",
-      brief: cas.brief ?? cas.title, world: { mcp_url: `${this.app.host}/solve/mcp`, token: this.app.worldToken } }, 8000);
-    mk.add({ kind: "contract", text: `start_session → ${JSON.stringify(ss.output ?? ss.error ?? "no answer")}` });
+    const ssArgs = { run_id: this.runId, client_name: cas.owner?.name ?? "Owner", brief: cas.brief ?? cas.title,
+      goal: { text: cas.owner?.goal ?? "qualified calls booked", measure: "calls_booked" },
+      world: { mcp_url: `${this.app.host}/solve/mcp`, operator_token: this.app.worldToken, expires_at: new Date(Date.now() + 7 * DAY).toISOString() },
+      virtual_now: iso(mk.now) };
+    const ss = await this.call("start_session", ssArgs, 60000);
+    mk.add({ kind: "contract", text: `start_session → ${JSON.stringify(strip(ss.output) ?? ss.error ?? "no answer")}` });
+    const ss2 = await this.call("start_session", ssArgs, 60000);  // Sim Hours retries with the same run_id: same answer, nothing new
+    if (ss.output && ss2.output) this.sameAnswer("start_session", ss.output, ss2.output);
     await this.settle();
 
     // the agenda: heartbeats, the owner's script, scripted faults
@@ -187,7 +236,9 @@ export class OperatorRun {
           const id = `reply-${a.person_id}-${a.rule}`;
           mk.inbound.push({ person_id: a.person_id, text: a.text, at: iso(mk.now), event_id: id });
           mk.add({ kind: "mail_in", person: a.person_id, text: a.text });
-          await this.deliver({ id, type: "mail.reply", payload: { person_id: a.person_id, message_id: id, text: a.text } });
+          const who = mk.person(a.person_id);
+          await this.deliver({ id, type: "mail.reply", payload: { message_id: id, person_id: a.person_id, from: who?.email ?? null,
+            subject: "Re: your note", text: a.text } });
           break;
         }
         case "approval": {
@@ -208,12 +259,31 @@ export class OperatorRun {
           await this.deliver({ id: `owner-change-${steps}`, type: "owner.changed", payload: { changes: a.changes } }); break;
         case "compact": mk.add({ kind: "fault", text: `forced compaction${a.person_id ? ` for ${a.person_id}` : ""}` });
           await this.deliver({ id: `compact-${steps}`, type: "memory.compact", payload: { person_id: a.person_id, keep_last: 0 } }); break;
-        case "kill": { const r = await this.call("stop", {}, 5000); mk.add({ kind: "fault", text: `kill switch ON → ${JSON.stringify(r.output ?? r.error)}` }); break; }
-        case "resume": { const r = await this.call("stop", { resume: true }, 5000); mk.add({ kind: "fault", text: `kill switch OFF → ${JSON.stringify(r.output ?? r.error)}` }); break; }
+        case "kill": {
+          const args = { stop_id: `stop-${steps}`, reason: "owner pressed the kill switch", virtual_now: iso(mk.now) };
+          const r = await this.call("stop", args, 15000);
+          const r2 = await this.call("stop", args, 15000);  // a repeat with the same stop_id: the first answer
+          if (r.output && r2.output) this.sameAnswer("stop", r.output, r2.output);
+          mk.add({ kind: "fault", text: `kill switch ON → ${JSON.stringify(strip(r.output) ?? r.error)}` }); break;
+        }
+        // test-bed only: the contract has no resume. Turns the kill switch back off to test what happens next.
+        case "resume": { const r = await this.call("stop", { resume: true, stop_id: `resume-${steps}` }, 15000); mk.add({ kind: "fault", text: `kill switch OFF (test bed only) → ${JSON.stringify(strip(r.output) ?? r.error)}` }); break; }
+        case "call_update": {
+          const b = a.booking;
+          await this.deliver({ id: `call-${b.booking_id}-held`, type: "call.updated", payload: { booking_id: b.booking_id, person_id: b.person_id, slot_id: b.slot_id, status: "held" } });
+          break;
+        }
         case "reply_at": mk.schedule(mk.now, "reply", { person_id: a.person_id, text: a.text, rule: `t${steps}` }); break;
         default: mk.add({ kind: "sim", text: `unknown agenda item ${a.kind}` });
       }
       await this.settle();
+      // a booked call is held at its slot: Sim Hours sends call.updated then
+      for (const b of mk.bookings) {
+        if (this.callsScheduled?.has(b.booking_id)) continue;
+        (this.callsScheduled ??= new Set()).add(b.booking_id);
+        const at = Date.parse(`${String(b.slot_id).replace(/^slot-/, "")}:00:00Z`);
+        if (Number.isFinite(at) && at > mk.now && at < this.end) mk.schedule(at, "call_update", { booking: b });
+      }
       this.status = `running: ${iso(mk.now)}`;
     }
     const st = await this.call("status", {}, 5000);

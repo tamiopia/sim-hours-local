@@ -25,6 +25,19 @@ Flags: `--port 7410`, `--model-mode offline|auto|live` (passed to the agent as `
 When given an agent command, the test bed starts the agent for each run with its own data folder
 (`runs/<run id>/agent-data`) and restarts it when it dies; that is how the crash faults work.
 
+Operator contract v1 (operator@1.0.0). The test bed calls the agent with the contract's shapes:
+`start_session {run_id, client_name, brief, goal {text, measure}, world {mcp_url, operator_token,
+expires_at}, virtual_now}` (sent twice, as a retry), `deliver {event_id, kind, virtual_now, payload}`
+with the Week 3 kinds `tick`, `mail.received`, `approval.decided`, `owner.changed`, `call.updated`
+(when a booked call's slot comes) and `delivery.updated` (plus the test-bed kind `memory.compact`),
+`status`, and `stop {stop_id, reason, virtual_now}` (sent twice). Every answer is checked: describe's
+`contract` and `contract_version`, `accepted` as a boolean, deliver's `event_id` and `status`, the
+summary length, status `state`, stop's `stopped` and `open_actions`, the time limits, and that a
+repeat gets the first answer. Any mismatch is a `contract:` fault on the timeline and fails the
+`operator-contract-v1` check. `stop {resume: true}` is a test-bed extension (the contract has no
+resume), used by the kill-switch cases. The test bed also passes `_testbed: true` and reads the
+agent's `_testbed` extras (process instance, duplicate flag) when an agent offers them.
+
 One agent per relay. Every answer from the agent names its process (`instance`), and it sends the
 same id as the `x-agent-instance` header on each poll. When given an agent command, the test bed
 won't start one while another agent is already polling, and any run where two processes answer
