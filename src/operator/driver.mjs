@@ -156,8 +156,12 @@ export class OperatorRun {
     if (process.platform !== "win32") group("SIGTERM");  // the whole process group: the shell AND the agent it started
     const t = setTimeout(() => group("SIGKILL"), 3000);
     await gone; clearTimeout(t);
-    for (const id of this.instances ?? []) this.app.forgetPoller?.(id);
-    await new Promise((r) => setTimeout(r, 300));
+    // The shell can exit a moment before the agent it started, and a poll that agent sends in that
+    // moment would count as a second agent in the next run. Forget this run's agent a few times over.
+    for (let i = 0; i < 4; i++) {
+      for (const id of this.instances ?? []) this.app.forgetPoller?.(id);
+      await new Promise((r) => setTimeout(r, 300));
+    }
   }
 
   async waitConnected(ms = 60000) {
